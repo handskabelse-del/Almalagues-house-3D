@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two-floor house 3D model</title>
+<meta name="claude:search" content="An interactive 3D structural model of a two-storey house built from as-built floor plans: 1st floor main hall with timber beams, rooms and stair hall; 2nd floor upper hall, kitchen, WC, landing and open stairwell with railings; attic and clay-tile timber roof. Orbit, switch floors and views, and click any surface to pin a comment. Looks like an architect's massing model in white render, concrete and terracotta.">
+<style>
+/* VOICE: site survey, plain and exact
+   IDEA: a surveyor's massing model on a site table, with pins stuck in it
+   PICTURE: the building itself, full screen, orbitable, sun and shadow
+   COLOUR and TYPE: render white, concrete grey, terracotta tile accent; Archivo
+   LAYOUT: model fills the screen; menu button and title top-left open a drawer with every tool and the notes; readout bottom */
+:root{color-scheme:light dark;--panel:light-dark(#fffffff0,#1d2228f0);--ink:light-dark(#16191d,#eef1f4);--muted:light-dark(#5b636b,#a8b1ba);--line:light-dark(#d9dde1,#39414a);--acc:#b8532c;--accInk:#fff;--btn:light-dark(#f1f3f5,#2a3038);--warn:light-dark(#8a3b12,#f0a37c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:light-dark(#dde6ec,#1c2229);color:var(--ink);font:15px/1.45 "Archivo",system-ui,sans-serif;overflow:hidden}
+.stage{position:fixed;inset:0}.stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.stage.pick canvas{cursor:crosshair}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #0000001f;pointer-events:auto}
+.top,.bottom{position:fixed;left:0;right:0;display:flex;gap:10px;padding:12px;pointer-events:none;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.top{top:0}.bottom{bottom:0;align-items:flex-end}
+.top{justify-content:flex-start;align-items:center}
+.menu{width:48px;height:48px;min-height:48px;padding:0;justify-content:center;border-radius:10px}
+.chip{margin:0;padding:0 14px;height:48px;display:flex;align-items:center;font-size:16px;font-weight:700;white-space:nowrap}
+.scrim{position:fixed;inset:0;background:#0006;z-index:20}
+.scrim[hidden]{display:none}
+.drawer{position:fixed;top:0;bottom:0;left:0;width:min(360px,88vw);z-index:21;background:var(--panel);border-right:1px solid var(--line);box-shadow:0 0 40px #0004;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px 24px;display:flex;flex-direction:column;gap:10px;transform:translateX(-105%);transition:transform .22s ease;visibility:hidden}
+.drawer.open{transform:none;visibility:visible}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:17px;line-height:1.2}
+.x{width:44px;height:44px;min-height:44px;padding:0;justify-content:center;flex:none}
+.dsub{margin:0;color:var(--muted);font-size:13px}
+.dh{margin:6px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid button,.grid .tog,.wide{width:100%;min-height:44px;justify-content:flex-start}
+.wide{justify-content:center}
+button,.tog{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--btn);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+button.primary{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:600}
+button.primary[aria-pressed=true]{outline:3px solid #b8532c55}
+button:focus-visible,.tog:has(input:focus-visible),textarea:focus-visible{outline:3px solid #2b7bd9;outline-offset:2px}
+.tog input{accent-color:var(--acc);width:16px;height:16px;margin:0}
+.readout{padding:10px 14px;font-size:13px;color:var(--muted);max-width:520px}
+.readout b{color:var(--ink);font-weight:600}
+.notes{font-size:13px;border:1px solid var(--line);border-radius:10px;margin-top:6px}
+.notes summary{padding:10px 14px;cursor:pointer;font-weight:600;font-size:14px;min-height:40px;display:flex;align-items:center}
+.notes div{padding:0 14px 12px}
+.notes ul{margin:6px 0;padding-left:18px}.notes li{margin:3px 0}
+.notes h2{font-size:13px;margin:10px 0 2px}
+.notes .warn{color:var(--warn)}
+.hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 16px;font-weight:600;pointer-events:none;opacity:.94}
+.hint[hidden],.note[hidden]{display:none}
+.note{position:fixed;right:12px;top:50%;transform:translateY(-50%);width:min(340px,calc(100vw - 24px));padding:14px;display:grid;gap:8px}
+.note p{margin:0;font-size:13px;color:var(--muted)}
+.note b{color:var(--ink)}
+textarea{font:inherit;font-size:16px;min-height:90px;border-radius:8px;border:1px solid var(--line);background:var(--btn);color:var(--ink);padding:8px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;font-size:12px;font-weight:600;padding:2px 7px;border-radius:5px;background:light-dark(#16191dd0,#eef1f4d8);color:light-dark(#fff,#16191d);white-space:nowrap}
+.lb.est{background:light-dark(#8a3b12d8,#f0a37cd8)}
+#err{position:fixed;inset:auto 12px 50% 12px;text-align:center;padding:14px}
+.vars{display:grid;gap:6px}
+.vr{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--btn);cursor:pointer;min-height:44px}
+.vr input{accent-color:var(--acc);width:18px;height:18px;margin:2px 0 0;flex:none}
+.vr span{display:grid;gap:1px}.vr b{font-size:14px}.vr small{font-size:12px;color:var(--muted)}
+.vr:has(input:checked){border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.vr:has(input:focus-visible){outline:3px solid #2b7bd9;outline-offset:2px}
+.vinfo{font-size:13px}.vinfo section[hidden]{display:none}
+.vinfo .lead{margin:2px 0 6px}.vinfo p{margin:6px 0}
+.vinfo details{border:1px solid var(--line);border-radius:10px;margin-top:6px}
+.vinfo summary{padding:9px 12px;cursor:pointer;font-weight:600;font-size:14px;min-height:40px;display:flex;align-items:center}
+.vinfo details>:not(summary){margin-left:12px;margin-right:12px}.vinfo details>:last-child{margin-bottom:10px}
+.vinfo ul{padding-left:18px}.vinfo li{margin:3px 0}
+.pc{list-style:none;padding-left:0!important}.pc li{padding-left:20px;position:relative}
+.pc li::before{position:absolute;left:2px;font-weight:700}.pc .pro::before{content:"+";color:light-dark(#22704d,#7fd1a8)}.pc .con::before{content:"–";color:var(--warn)}
+.lang h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 2px}.lang+.lang{border-top:1px dashed var(--line);margin-top:8px}.vinfo ol{padding-left:20px}.tw{overflow-x:auto}.nw{white-space:nowrap}
+.ck,.ct{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.ck th,.ck td,.ct th,.ct td{text-align:left;padding:4px 6px 4px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.ck th,.ct th{font-weight:600;color:var(--muted)}
+.ct td:nth-child(n+2),.ct th:nth-child(n+2){text-align:right;white-space:nowrap}
+.ct .sec td{font-weight:700;padding-top:8px}.ct small{color:var(--muted);display:block}
+.ct .tot td{font-weight:700;border-bottom:0}
+.bad,.vinfo .warn{color:var(--warn);font-weight:600}
+@media(max-width:600px){.top{padding:8px;gap:6px}.chip{font-size:15px;height:44px}.menu{width:44px;height:44px;min-height:44px}.bottom{padding:8px}.readout{font-size:12px;padding:8px 12px}.lb{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<script>
+window.addEventListener('error',function(e){var el=document.getElementById('err');if(el){el.hidden=false;el.textContent='The 3D view hit an error: '+(e.message||'unknown')+'. Reload the page.'}});
+setTimeout(function(){if(!window.__ok){var el=document.getElementById('err');if(el&&el.hidden){el.hidden=false;el.textContent='The 3D library has not loaded yet. Check the connection and reload.'}}},12000);
+</script>
+</head>
+<body>
+<div id="stage" class="stage"></div>
+<div id="labels"></div>
+<header class="top">
+  <button id="bMenu" class="menu card" aria-expanded="false" aria-controls="drawer" aria-label="Open the menu"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 6h16M3 11h16M3 16h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <h1 class="chip card">House 3D model</h1>
+</header>
+<div id="scrim" class="scrim" hidden></div>
+<aside id="drawer" class="drawer" aria-label="Menu" inert>
+  <div class="dhead"><b>House, 1st and 2nd floor, attic and roof</b><button id="bClose" class="x" aria-label="Close the menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+  <p class="dsub">Floors built from the as-built plans (scale 1:50), corrected with your pinned comments and photos. Both attics, roofs, chimneys, ladder and railings from the video and photos. Orange labels mark parts that aren't on the plan.</p>
+  <button id="bComment" class="primary wide" aria-pressed="false">Comment on a point</button>
+  <h2 class="dh">Renovation variant</h2>
+  <div class="vars" role="radiogroup" aria-label="Renovation variant">
+    <label class="vr"><input type="radio" name="variant" value="now" checked><span><b>As it is now</b><small>The survey, nothing changed</small></span></label>
+    <label class="vr"><input type="radio" name="variant" value="v1"><span><b>V1 · Best overall</b><small>No beams, no posts · <span class="nw">≈ <span data-total="v1"></span></span></small></span></label>
+    <label class="vr"><input type="radio" name="variant" value="v2"><span><b>V2 · Alternative</b><small>Beamed ceiling, one post at the stair · <span class="nw">≈ <span data-total="v2"></span></span></small></span></label>
+    <label class="vr"><input type="radio" name="variant" value="v3"><span><b>V3 · Cheapest</b><small>Two posts, storage attic, steeper stairs · <span class="nw">≈ <span data-total="v3"></span></span></small></span></label>
+    <label class="vr"><input type="radio" name="variant" value="v4"><span><b>V4 · Spiral, north-east</b><small>Logs whole, no posts, biggest bedroom 1 · <span class="nw">≈ <span data-total="v4"></span></span></small></span></label>
+    <label class="vr"><input type="radio" name="variant" value="v5"><span><b>V5 · Spiral by the entrance</b><small>Logs whole, no posts, bright hall · <span class="nw">≈ <span data-total="v5"></span></span></small></span></label>
+  </div>
+  <div id="vinfo" class="vinfo">
+    <section data-var="now">
+      <p class="lead">Pick a variant to see the 2nd floor rebuilt with two bedrooms and two inside stairs. Each variant explains here why I chose it, its pros, cons and cost. Prices are € without VAT.</p>
+      <details open><summary>The client's brief</summary><ul>
+        <li>2nd floor: two bedrooms, each with its own window if possible.</li>
+        <li>Bedroom 1: king bed, wardrobe, working area, door to the kitchen.</li>
+        <li>Bedroom 2: queen bed, wardrobe, working area.</li>
+        <li>WC door moves from the terrace to inside the kitchen.</li>
+        <li>Two comfortable inside stairs: main hall → 2nd floor → attic. They don't have to be in the same place, but the rooms should keep as much space as possible.</li>
+        <li>Children will live here. All structure stays wood.</li>
+      </ul></details>
+      <details open><summary>Do we need posts (columns)?</summary>
+        <p>The 2nd floor rests on two logs, 0.14 × 0.30, spanning 5.04 m across the main hall. A new log of the same size with no post is at its limit for bedrooms:</p>
+        <div class="tw"><table class="ck"><thead><tr><th>Member</th><th>Bending</th><th>Long-term sag</th><th>Bounce</th></tr></thead><tbody>
+          <tr><td>Log 140×300 C24, span 5.04, no post</td><td class="bad">96 %</td><td class="bad">21.4 mm (limit 20.6)</td><td class="bad">7.6 Hz (min 8)</td></tr>
+        </tbody></table></div>
+        <p>Under 8 Hz a floor feels bouncy: children running will shake it. So the floor needs deeper members that span on their own (V1, V2) or posts (V3).</p>
+        <p>Posts rising from the 1st floor through the bedrooms aren't needed in any variant. The attic floor spans between the outer walls (V1, V3) or sits on the corridor wall (V2).</p>
+        <p>The 2nd-floor ceiling has no structure today, and the brick pillar and steel prop that hold the roof stand on it. Every variant builds a real attic floor and puts both on tripled joists.</p>
+      </details>
+      <details class="why"><summary>Decision rationale · Обоснование решения</summary>
+        <div class="lang" lang="en"><h3>English</h3>
+<p><b>What the logs do.</b> The two logs, 140×300, carry the whole 2nd floor: boards → joists (north–south) → logs → the east and west walls. They also tie those two walls together. Nothing else stands on them: the roof props stand on the 2nd-floor ceiling. Check this on site.</p>
+<p><b>Why they can't stay as they are.</b> A new log of the same size, with no post, fails for a bedroom floor: bending 96 %, long-term sag 21.4 mm (limit 20.6), 7.6 Hz bounce (minimum 8). So the floor needs either deeper members or a post.</p>
+<p><b>Why the stair meets a log.</b> A straight stair along the east wall has to cross log 2. Headroom under a log is 2.60 − 2.00 = 0.60 m, so a stair can pass under a log only in its first 3 steps. The gaps between the logs are 1.92–2.12 m, but the floor opening needs 2.8–3.0 m. So there are two choices: remove the logs (V1), or cut log 2 at the stair edge and give the cut end a new support (V2, V3).</p>
+<p><b>Cutting is allowed only with a new support under the cut end.</b> A beam only cares where its supports are. Cut it and leave the end hanging, and it fails.</p>
+<ul>
+<li><b>A, a post under the cut end (chosen):</b> the log's span drops from 5.04 to about 4.1 m, the post doubles as the stair's newel post, and a small pad takes the load into the ground.</li>
+<li><b>B, a trimmer beam, no post:</b> the trimmer itself works (GL24h 160×360, 44 %). But log 1 then carries the trimmer and fails at 129 %, so it has to become GL24h 200×400 (48 %). The trimmer's other end also sits on the 0.14 m partition, whose strength is unknown. Rejected.</li>
+</ul>
+<p><b>Without cutting or removing the logs</b>, a straight stair doesn't fit anywhere. A stair across the middle of the main hall, between the logs, splits the 2nd floor into rooms too shallow for the beds. A U-shaped stair in the south gap blocks the door from the main hall to the stair hall. What does fit is a <b>spiral stair</b> between the north wall and log 1: that's V4 and V5.</p>
+</div>
+        <div class="lang" lang="ru"><h3>Русский</h3>
+<p><b>Что делают брёвна.</b> Два бревна 140×300 несут всё перекрытие 2-го этажа: доски → балки (с севера на юг) → брёвна → восточная и западная стены. Заодно они связывают эти две стены между собой. Больше на них ничего не стоит: подпорки крыши стоят на потолке 2-го этажа. Проверить на месте.</p>
+<p><b>Почему их нельзя оставить как есть.</b> Новое бревно того же сечения без стойки для спальни не проходит: изгиб 96 %, долговременный прогиб 21,4 мм (допустимо 20,6), частота 7,6 Гц (минимум 8). Значит, нужны либо более высокие балки, либо стойка.</p>
+<p><b>Почему лестница упирается в бревно.</b> Прямая лестница вдоль восточной стены обязательно пересекает бревно 2. Под бревном высота 2,60 − 2,00 = 0,60 м, поэтому пройти под бревном лестница может только в пределах первых трёх ступеней. Промежутки между брёвнами 1,92–2,12 м, а проём в перекрытии нужен 2,8–3,0 м. Поэтому есть два пути: убрать брёвна (В1) или обрезать бревно 2 у края лестницы и дать отрезанному концу новую опору (В2, В3).</p>
+<p><b>Резать можно только с новой опорой под отрезанным концом.</b> Балке важно только то, на что она опирается. Обрежешь и оставишь конец висеть — она разрушится.</p>
+<ul>
+<li><b>А — стойка под отрезанным концом (выбрано):</b> пролёт бревна сокращается с 5,04 до ~4,1 м, стойка одновременно служит опорным столбом лестницы, а небольшая подушка передаёт нагрузку на грунт.</li>
+<li><b>Б — ригель без стойки:</b> сам ригель проходит (GL24h 160×360, 44 %). Но тогда бревно 1 несёт ещё и ригель и не проходит (129 %), его надо менять на GL24h 200×400 (48 %). А второй конец ригеля опирается на перегородку 0,14 неизвестной прочности. Отклонено.</li>
+</ul>
+<p><b>Без резки и без удаления брёвен</b> прямая лестница не помещается нигде. Лестница поперёк зала между брёвнами делит 2-й этаж на слишком узкие для кроватей комнаты. П-образная лестница в южном пролёте закрывает дверь из зала в лестничный холл. Помещается <b>винтовая лестница</b> между северной стеной и бревном 1 — это В4 и В5.</p>
+</div>
+      </details>
+      <details><summary>What V1, V2 and V3 share</summary><ul>
+        <li><b>Stairs on the east side, one above the other.</b> That side has no windows and is right by the existing door from the landing. The attic stair arrives under the ridge, the only place in the attic with more than 2 m of headroom. The kitchen side stays free.</li>
+        <li><b>Bedroom 1, south-west:</b> its window looks onto the landing, and a new door leads to the kitchen.</li>
+        <li><b>Bedroom 2, north-west:</b> gets both north windows.</li>
+        <li>A corridor runs along the stairs to a small lobby at the landing door.</li>
+        <li>New door from the kitchen to the WC. The old WC door to the terrace is bricked up.</li>
+      </ul></details>
+      <details><summary>Assumptions, and what's not included</summary><ul>
+        <li>The 2nd-floor level (+3.20) and the attic floor (+2.54 above it) aren't on the plan. Measure both before ordering the stairs.</li>
+        <li>Loads to EN 1991-1-1: floors 2.0 kN/m², plus 0.5 for partitions. Checks to EN 1995-1-1, simplified: C24 and GL24h timber, sag ≤ L/250 long-term, bounce ≥ 8 Hz. A structural engineer must check and sign the project before work starts.</li>
+        <li>Work rates come from ССР 2026 where it has the item. Timber, stairs and the rest are my estimates (C24 650 €/m³, GL24h 1 100 €/m³). A 10 % contingency is added.</li>
+        <li>Not included: engineer and licence, electrics, plumbing, painting, windows, roof works.</li>
+      </ul></details>
+    </section>
+
+    <section data-var="v1" hidden>
+      <p class="lead"><b>Deep joists from wall to wall on both floors. No beams, no posts.</b> <span class="nw">≈ <span data-total="v1"></span></span>.</p>
+      <details open><summary>Why it's the best overall</summary>
+        <p>Every joist runs from outer wall to outer wall. Nothing stands in the main hall or the bedrooms, and no partition carries load, so the rooms can change later.</p>
+        <p>Both floors are stiff enough for children running: 9.1 Hz and 10.9 Hz, above the 8 Hz limit. The two old logs go, so the main hall gets a flat ceiling at about 2.88 m instead of 2.60 under the logs.</p>
+        <p>Both stairs are the comfortable kind and stand one above the other. It costs about the same as V2 and about 6 000 € more than V3.</p></details>
+      <details class="why"><summary>Decision rationale · Обоснование решения</summary>
+        <div class="lang" lang="en"><h3>English</h3>
+<p><b>The logs are removed, not cut.</b> The whole floor structure is replaced. New joists, 75×250 every 400 mm, run east–west, the same direction as the logs, and each one rests on the east and west walls. About 15 joists share the work of the 2 logs. The walls get the same total load, but spread along their length instead of two point loads in the log pockets, which is gentler on old masonry.</p>
+<p>The stair opening only needs the normal joist trimming: a doubled trimmer and tripled trimming joists. The stair stays where it is, and no log is in its way.</p>
+<p><b>This only holds if three things are true:</b></p>
+<ol>
+<li>Nothing rests on the logs from above. Check on site.</li>
+<li>The walls can take the joists: pull-test the resin anchors in the old masonry, or set the joists into pockets in the wall.</li>
+<li>The new joists take over tying the walls together: steel tie straps from the joists into the east and west walls about every 2 m. These straps aren't in the cost table yet.</li>
+</ol>
+<p>If the logs must stay, for example because they're original or meant to be seen, V1 is out. Choose V2 or V3.</p>
+</div>
+        <div class="lang" lang="ru"><h3>Русский</h3>
+<p><b>Брёвна убираются, а не режутся.</b> Меняется вся конструкция перекрытия. Новые балки 75×250 с шагом 400 идут с востока на запад, в том же направлении, что и брёвна, и каждая опирается на восточную и западную стены. Работу двух брёвен делят примерно 15 балок. Стены получают ту же общую нагрузку, но распределённую по длине, а не две сосредоточенные в гнёздах брёвен — для старой кладки это мягче.</p>
+<p>Для проёма лестницы нужна только обычная обрезка балок: двойной ригель и тройные крайние балки. Лестница остаётся на своём месте, и бревна на её пути нет.</p>
+<p><b>Это работает только при трёх условиях:</b></p>
+<ol>
+<li>На брёвна сверху ничего не опирается. Проверить на месте.</li>
+<li>Стены выдерживают балки: испытать химические анкеры на вырыв в старой кладке или заводить балки в гнёзда в стене.</li>
+<li>Новые балки берут на себя связь стен: стальные анкерные полосы от балок в восточную и западную стены примерно через 2 м. В смете их пока нет.</li>
+</ol>
+<p>Если брёвна нужно сохранить (например, исторические или открытые), В1 не подходит. Берите В2 или В3.</p>
+</div>
+      </details>
+      <details><summary>Structure and checks</summary><ul>
+        <li><b>2nd floor:</b> C24 joists 75×250 every 400 mm, east–west, span 5.04 m. They sit on 75×150 ledgers fixed to the 0.50 m walls with resin anchors. Test the anchors in the old masonry first.</li>
+        <li><b>Stair opening, 0.90 × 2.81:</b> doubled trimmer and tripled trimming joists.</li>
+        <li><b>Floor build-up:</b> 2 × 15 mm OSB, glued and screwed; 22 mm pine boards; mineral wool between the joists; pine-board ceiling below.</li>
+        <li><b>Attic floor:</b> C24 joists 75×250 every 400 mm, span 5.53 m between the 2nd-floor outer walls, so the attic is usable (2.0 kN/m²). The joists are tripled under the roof's brick pillar and steel prop.</li>
+      </ul>
+        <div class="tw"><table class="ck"><thead><tr><th>Member</th><th>Bending</th><th>Sag / limit</th><th>Bounce</th></tr></thead><tbody>
+          <tr><td>Floor joists 75×250, span 5.04</td><td>52 %</td><td>14.0 / 20.6 mm</td><td>9.1 Hz</td></tr>
+          <tr><td>Stair trimmer 2 × 75×250</td><td>41 %</td><td>3.6 / 11.6 mm</td><td>–</td></tr>
+          <tr><td>Trimming joists 3 × 75×250</td><td>48 %</td><td>10.8 / 20.6 mm</td><td>–</td></tr>
+          <tr><td>Attic joists 75×250, span 5.53</td><td>51 %</td><td>15.8 / 22.5 mm</td><td>10.9 Hz</td></tr>
+          <tr><td>Attic joists 3 × 75×250 under the roof props</td><td>60 %</td><td>18.9 / 22.5 mm</td><td>–</td></tr>
+        </tbody></table></div></details>
+      <details><summary>Stairs</summary><ul>
+        <li><b>Main hall → 2nd floor:</b> straight, 0.90 m wide, 17 risers of 188 mm, goings 250 mm, 37°. 2R+G = 626 mm, inside the comfortable range of 600–640. It starts 1.30 m from the north wall and lands in the 2nd-floor lobby by the landing door. Headroom is at least 2.0 m all the way.</li>
+        <li><b>2nd floor → attic:</b> straight, 0.90 m wide, 14 risers of 181 mm, goings 250 mm, 36°. It sits above the first stair with about 2.8 m between them and arrives under the ridge with 2.2 m of headroom.</li>
+        <li>Pine treads and stringers, balusters on the open side, handrails on both sides.</li>
+      </ul></details>
+      <details><summary>Rooms</summary><ul>
+        <li><b>Bedroom 1:</b> 3.37 × 3.43 = 11.5 m². King bed 180×200 with 0.8 m on both sides, 2.0 m wardrobe, desk under the window, new door to the kitchen.</li>
+        <li><b>Bedroom 2:</b> 3.37 × 3.00 = 10.1 m². Queen bed 160×200, 1.45 m wardrobe, desk under the right-hand window. Both north windows.</li>
+        <li>Corridor 0.90 m wide.</li>
+      </ul></details>
+      <details open><summary>Pros and cons</summary><ul class="pc">
+        <li class="pro">No posts or beams anywhere. Flat, higher ceiling in the main hall.</li>
+        <li class="pro">Partitions don't carry load. The attic is usable for play and storage.</li>
+        <li class="pro">Stiffest floors, so the least bounce for children.</li>
+        <li class="pro">One joist size throughout, simple to order and build.</li>
+        <li class="con">Joists are 5.3–5.8 m long and need room to bring in.</li>
+        <li class="con">The ledgers rely on resin anchors in old masonry: test them first.</li>
+        <li class="con">The 2nd floor can't be used while both floors are replaced.</li>
+        <li class="con">About 6 000 € more than V3.</li>
+      </ul></details>
+      <details><summary>Cost breakdown</summary><div class="cost" data-cost="v1"></div></details>
+    </section>
+
+    <section data-var="v2" hidden>
+      <p class="lead"><b>Two new glulam beams on the old lines, one post hidden at the stair, attic floor carried by the corridor wall.</b> <span class="nw">≈ <span data-total="v2"></span></span>.</p>
+      <details open><summary>Why it's the alternative</summary>
+        <p>It keeps the character of the main hall: two exposed wooden beams, like now, only stronger. The joists between them are short and light.</p>
+        <p>The attic floor sits on a load-bearing corridor wall, so its joists stay small too. The only post stands at the edge of the stair, where it acts as the stair's newel post, so the hall stays open.</p>
+        <p>Choose it if the client wants the beamed ceiling. It costs a little more than V1 and gives the same rooms and stairs.</p></details>
+      <details class="why"><summary>Decision rationale · Обоснование решения</summary>
+        <div class="lang" lang="en"><h3>English</h3>
+<p><b>Beam 1, on the line of log 1:</b> a new GL24h glulam beam, 200×400, in one piece from wall to wall. It isn't cut. The stair passes under it with 2.00 m of headroom, which is the minimum, so check it on site.</p>
+<p><b>Beam 2, on the line of log 2:</b> cut at the stair edge (x 4.14). The cut end rests on a GL24h post, 140×140, which is also the stair's newel post.</p>
+<ul>
+<li>The span drops from 5.04 to 4.07 m. Bending grows with the square of the span, so it falls by 35 %.</li>
+<li>The post carries 35 kN and is used to 16 %. Under it goes a 0.7 × 0.7 m concrete pad.</li>
+<li>Glulam was chosen because these beams also carry the load-bearing corridor wall.</li>
+</ul>
+<p><b>Order of work:</b></p>
+<ol>
+<li>Temporary props on spreader boards on both sides of the cut.</li>
+<li>Cast the pad.</li>
+<li>Fit the post with a steel shoe and cap.</li>
+<li>Cut the beam and bolt it to the cap.</li>
+<li>Remove the stub (x 4.14–5.04).</li>
+<li>Trim the joists round the opening.</li>
+</ol>
+</div>
+        <div class="lang" lang="ru"><h3>Русский</h3>
+<p><b>Балка 1, по линии бревна 1:</b> новая клеёная балка GL24h 200×400, цельная, от стены до стены. Не режется. Лестница проходит под ней с высотой 2,00 м — это минимум, проверить на месте.</p>
+<p><b>Балка 2, по линии бревна 2:</b> обрезается у края лестницы (x 4,14). Отрезанный конец опирается на клеёную стойку GL24h 140×140, которая одновременно служит опорным столбом лестницы.</p>
+<ul>
+<li>Пролёт сокращается с 5,04 до 4,07 м. Изгибающий момент растёт с квадратом пролёта, поэтому он становится на 35 % меньше.</li>
+<li>Нагрузка на стойку 35 кН, использование 16 %. Под ней фундаментная подушка 0,7 × 0,7 м.</li>
+<li>Клеёный брус выбран потому, что эти балки несут ещё и несущую стену коридора.</li>
+</ul>
+<p><b>Порядок работ:</b></p>
+<ol>
+<li>Временные стойки с распределительными досками по обе стороны от реза.</li>
+<li>Залить подушку.</li>
+<li>Установить стойку со стальным башмаком и оголовком.</li>
+<li>Обрезать балку и закрепить её болтами к оголовку.</li>
+<li>Удалить обрезок (x 4,14–5,04).</li>
+<li>Обрезать балки перекрытия вокруг проёма.</li>
+</ol>
+</div>
+      </details>
+      <details><summary>Structure and checks</summary><ul>
+        <li><b>Beam 1:</b> GL24h glulam 200×400, wall to wall (5.04 m) on the old line. It also carries the corridor wall.</li>
+        <li><b>Beam 2:</b> GL24h 160×360, from the west wall to a GL24h 140×140 post at the stair, on a 0.7 × 0.7 m concrete pad.</li>
+        <li><b>2nd-floor joists:</b> C24 60×160 every 400 mm between the beams, about 2 m spans, on hangers. Tripled under the corridor wall.</li>
+        <li><b>Corridor wall:</b> load-bearing C24 studs. Attic joists C24 63×200 every 400 mm in two spans, 3.37 m and 2.05 m. The roof props sit on tripled joists.</li>
+      </ul>
+        <div class="tw"><table class="ck"><thead><tr><th>Member</th><th>Bending</th><th>Sag / limit</th><th>Bounce</th></tr></thead><tbody>
+          <tr><td>Beam 1 GL24h 200×400, span 5.04</td><td>68 %</td><td>11.0 / 21.0 mm</td><td>–</td></tr>
+          <tr><td>Beam 2 GL24h 160×360, span 4.07</td><td>62 %</td><td>6.9 / 16.7 mm</td><td>–</td></tr>
+          <tr><td>Floor joists 60×160</td><td>29 %</td><td>2.2 / 8.9 mm</td><td>23 Hz</td></tr>
+          <tr><td>Tripled joist under the corridor wall</td><td>62 %</td><td>4.8 / 8.9 mm</td><td>–</td></tr>
+          <tr><td>Attic joists 63×200, span 3.37</td><td>35 %</td><td>5.1 / 13.9 mm</td><td>20 Hz</td></tr>
+          <tr><td>Post GL24h 140×140, 2.7 m high</td><td colspan="3">16 % (35 of 213 kN)</td></tr>
+        </tbody></table></div></details>
+      <details><summary>Stairs</summary><ul>
+        <li>Same as V1: two straight stairs, 0.90 m wide, 188 and 181 mm risers, 250 mm goings, one above the other.</li>
+        <li>Beam 1 is 0.40 m deep, so headroom under it is exactly 2.00 m. Set the first step only after measuring on site.</li>
+      </ul></details>
+      <details><summary>Rooms</summary><ul>
+        <li>Same as V1: bedroom 1 is 11.5 m² with a king bed, bedroom 2 is 10.1 m² with a queen bed.</li>
+        <li>The corridor wall is structural: it can never be removed, and any new opening in it needs a lintel.</li>
+      </ul></details>
+      <details open><summary>Pros and cons</summary><ul class="pc">
+        <li class="pro">The beamed-ceiling look stays.</li>
+        <li class="pro">Light joists, easy to carry in. Work can go bay by bay.</li>
+        <li class="pro">Only one post, inside the line of the stair. The attic is usable.</li>
+        <li class="con">The most expensive variant.</li>
+        <li class="con">Beam 1 weighs about 200 kg and needs lifting gear.</li>
+        <li class="con">The beams hang down to 2.75 m in the hall, and headroom under beam 1 is only 2.00 m.</li>
+        <li class="con">The corridor wall is structural forever. More pieces, hangers and labour.</li>
+      </ul></details>
+      <details><summary>Cost breakdown</summary><div class="cost" data-cost="v2"></div></details>
+    </section>
+
+    <section data-var="v3" hidden>
+      <p class="lead"><b>New beams the same size as the old logs, two posts, a storage-only attic and steeper stairs.</b> <span class="nw">≈ <span data-total="v3"></span></span>.</p>
+      <details open><summary>Why it's the cheapest</summary>
+        <p>It uses the least timber and the least carpentry. Same-size beams can't span 5 m under bedrooms on their own (see "As it is now"), so a post under each beam brings them back into range: one in the middle of the main hall, one at the stair.</p>
+        <p>The steeper stairs are shorter, so bedroom 2 gains the north-east corner (+2.4 m²). The attic gets a light floor for storage only.</p></details>
+      <details class="why"><summary>Decision rationale · Обоснование решения</summary>
+        <div class="lang" lang="en"><h3>English</h3>
+<p><b>Both logs are renewed at the same size, 140×300, on the old lines.</b></p>
+<p><b>Log 1 stays in one piece</b>, with a post in the middle of the main hall: 2 spans of 2.52 m, used to 25 %. The stair passes under it with 2.45 m of headroom, because the floor opening in V3 starts at z 2.98.</p>
+<p><b>Log 2 is cut at the stair edge</b>, and its end rests on a C24 post, 140×140.</p>
+<ul>
+<li>Bending drops from 96 % to 66 %.</li>
+<li>Sag is 10.3 mm against a 17.2 mm limit.</li>
+<li>Bounce is 11 Hz.</li>
+</ul>
+<p>So a log of the same size works as soon as its end rests on a post.</p>
+<p>The order of work is the same as in V2: props, pad, post, cut, bolt, remove the stub.</p>
+</div>
+        <div class="lang" lang="ru"><h3>Русский</h3>
+<p><b>Оба бревна заменяются новыми того же сечения 140×300 по старым линиям.</b></p>
+<p><b>Бревно 1 остаётся цельным</b>, посередине зала стойка: 2 пролёта по 2,52 м, использование 25 %. Лестница проходит под ним с высотой 2,45 м, потому что проём в В3 начинается с z 2,98.</p>
+<p><b>Бревно 2 обрезается у края лестницы</b>, конец опирается на стойку C24 140×140.</p>
+<ul>
+<li>Изгиб снижается с 96 % до 66 %.</li>
+<li>Прогиб 10,3 мм при допустимых 17,2 мм.</li>
+<li>Частота 11 Гц.</li>
+</ul>
+<p>То есть бревно того же сечения работает, как только его конец опирается на стойку.</p>
+<p>Порядок работ — как в В2: временные стойки, подушка, стойка, рез, болты, удаление обрезка.</p>
+</div>
+      </details>
+      <details><summary>Structure and checks</summary><ul>
+        <li><b>Beams:</b> C24 sawn 140×300 on the old lines. Beam 1 sits on a post at mid-span, in the hall; beam 2 on a post at the stair. Posts are C24 140×140 on 0.6 × 0.6 m pads.</li>
+        <li><b>2nd-floor joists:</b> C24 50×150 every 400 mm between the beams.</li>
+        <li><b>Attic:</b> C24 63×200 every 400 mm, wall to wall (5.53 m), for storage only (1.0 kN/m²). At 7.6 Hz it's fine for storage but too bouncy for a playroom.</li>
+        <li><b>Main hall ceiling:</b> joists and floorboards left exposed and painted.</li>
+        <li><b>Partitions:</b> one board on each side.</li>
+      </ul>
+        <div class="tw"><table class="ck"><thead><tr><th>Member</th><th>Bending</th><th>Sag / limit</th><th>Bounce</th></tr></thead><tbody>
+          <tr><td>Beam 1 140×300 on a post, 2 × 2.52</td><td>25 %</td><td>1.4 / 10.5 mm</td><td>29 Hz</td></tr>
+          <tr><td>Beam 2 140×300, span 4.14</td><td>66 %</td><td>10.3 / 17.2 mm</td><td>11 Hz</td></tr>
+          <tr><td>Floor joists 50×150</td><td>39 %</td><td>3.2 / 8.9 mm</td><td>20 Hz</td></tr>
+          <tr><td>Attic joists 63×200, storage, span 5.53</td><td>55 %</td><td>22.1 / 22.5 mm</td><td class="warn">7.6 Hz</td></tr>
+          <tr><td>Posts C24 140×140, 2.6 m high</td><td colspan="3">18 % and 16 %</td></tr>
+        </tbody></table></div></details>
+      <details><summary>Stairs</summary><ul>
+        <li><b>Main hall → 2nd floor:</b> straight, 0.80 m wide, 16 risers of 200 mm, goings 230 mm, 41°, 2R+G = 630 mm. Fine for daily use, a bit steeper than V1.</li>
+        <li><b>2nd floor → attic:</b> steep stair, 0.70 m wide, 12 risers of 212 mm, goings 190 mm, 48°, handrails on both sides. OK for reaching storage, not for carrying loads. Small children need someone with them.</li>
+      </ul></details>
+      <details><summary>Rooms</summary><ul>
+        <li><b>Bedroom 2:</b> gains the north-east corner, 12.5 m², with a 1.8 m wardrobe in the corner.</li>
+        <li><b>Bedroom 1:</b> as in V1, 11.5 m².</li>
+        <li>Corridor 1.00 m wide.</li>
+      </ul></details>
+      <details open><summary>Pros and cons</summary><ul class="pc">
+        <li class="pro">The cheapest: about 6 000 € less than V1.</li>
+        <li class="pro">Light pieces and simple carpentry.</li>
+        <li class="pro">The biggest bedroom 2.</li>
+        <li class="con">A post stands in the middle of the main hall.</li>
+        <li class="con">The attic is only for light storage, and its stair is steep.</li>
+        <li class="con">Weaker sound insulation: no ceiling under the 2nd floor, single-board partitions.</li>
+        <li class="con">The beams hang down to 2.85 m.</li>
+      </ul></details>
+      <details><summary>Cost breakdown</summary><div class="cost" data-cost="v3"></div></details>
+    </section>
+
+    <section data-var="v4" hidden>
+      <p class="lead"><b>Spiral stair in the north-east corner of the main hall. The logs stay in one piece, with no posts.</b> ≈ <span data-total="v4"></span>.</p>
+      <details open><summary>Why this position</summary>
+        <p>You said the logs can't be cut. A straight stair needs a floor opening 2.8–3.0 m long, but the gaps between the logs are only about 2 m, so every straight stair hits a log. A spiral stair needs only a 1.9 × 1.9 m opening, which fits between the north wall and log 1. Nothing is cut and no post is needed.</p>
+        <p>The attic stair has to arrive under the ridge, the only place in the attic with 2 m of headroom. So it rises south along the east wall, starting right next to the spiral's top. The hall is just one small square in the north-east, and both bedrooms open off it, so there's no long corridor. Bedroom 1 gets 4 m² more than in V1.</p></details>
+      <details class="why"><summary>Decision rationale · Обоснование решения</summary>
+        <div class="lang" lang="en"><h3>English</h3>
+<p><b>The logs are not cut and not removed.</b> They're renewed in the same place, as glulam GL24h 160×360, each in one piece from wall to wall. Glulam, because a new log of the same size without a post fails for a bedroom floor (96 %, sag over the limit, 7.6 Hz). At 160×360 a beam is used to 56 %, sags 11.4 mm against a 21.0 mm limit, and doesn't bounce (10.4 Hz). The beams sit in the old wall pockets, so the walls get the load in the same places as now.</p>
+<p><b>The opening is cut only through the small joists, not the logs.</b> In the north bay the joists run from the north wall to beam 1. Inside the 1.92 × 2.11 m opening they're simply left out. A doubled joist on the edge (52 %) carries the spiral's top, and its other three sides are the wall, beam 1 and the east wall.</p>
+<p><b>The spiral column stands on the ground slab</b> on a base plate with anchors. It carries its own weight and the people on it straight down, not on the logs.</p>
+<p><b>Attic floor:</b> joists 75×250 from wall to wall, the same as V1 (51 %, 10.9 Hz), tripled under the roof props. The opening for the attic stair runs along the joists, so only the trimmers change.</p>
+</div>
+        <div class="lang" lang="ru"><h3>Русский</h3>
+<p><b>Брёвна не режутся и не убираются.</b> Они заменяются на том же месте клеёными балками GL24h 160×360, каждая цельная, от стены до стены. Клеёный брус — потому что новое бревно того же сечения без стойки для спальни не проходит (96 %, прогиб больше допустимого, 7,6 Гц). Балка 160×360 загружена на 56 %, прогиб 11,4 мм при допустимых 21,0 мм, пол не пружинит (10,4 Гц). Балки ложатся в старые гнёзда, поэтому стены получают нагрузку в тех же местах, что и сейчас.</p>
+<p><b>Проём режется только в мелких балках перекрытия, не в брёвнах.</b> В северном пролёте балки идут от северной стены до балки 1. Внутри проёма 1,92 × 2,11 м их просто не ставят. Сдвоенная балка по краю (52 %) несёт верх винтовой лестницы, а три другие стороны проёма — это стена, балка 1 и восточная стена.</p>
+<p><b>Стойка винтовой лестницы стоит на бетонном полу 1-го этажа</b> на опорной пластине с анкерами. Свой вес и вес людей она передаёт прямо вниз, а не на брёвна.</p>
+<p><b>Перекрытие чердака:</b> балки 75×250 от стены до стены, как в В1 (51 %, 10,9 Гц), под подпорками крыши — тройные. Проём для чердачной лестницы идёт вдоль балок, меняются только ригели.</p>
+</div>
+      </details>
+      <details><summary>Structure and checks</summary><ul>
+        <li><b>2nd floor:</b> two glulam beams GL24h 160×360 on the old log lines, in one piece from wall to wall. C24 joists 60×160 every 400 mm between them, on hangers. Pine-board ceiling between the beams.</li>
+        <li><b>Spiral opening:</b> 1.92 × 2.11 m in the north bay, with a doubled trimmer joist.</li>
+        <li><b>Attic:</b> joists 75×250 every 400 mm, wall to wall, usable at 2.0 kN/m².</li>
+      </ul>
+        <div class="tw"><table class="ck"><thead><tr><th>Member</th><th>Bending</th><th>Sag / limit</th><th>Bounce</th></tr></thead><tbody>
+          <tr><td>Beams GL24h 160×360, wall to wall, span 5.04, not cut</td><td>56 %</td><td>11.4 / 21.0 mm</td><td>10.4 Hz</td></tr>
+          <tr><td>Floor joists 60×160 between the beams</td><td>29 %</td><td>2.2 / 8.9 mm</td><td>23 Hz</td></tr>
+          <tr><td>Trimmer 2 × 60×160 at the spiral opening</td><td>52 %</td><td>3.6 / 8.8 mm</td><td>–</td></tr>
+          <tr><td>Attic joists 75×250, span 5.53</td><td>51 %</td><td>15.8 / 22.5 mm</td><td>10.9 Hz</td></tr>
+          <tr><td>Attic joists 3 × 75×250 under the roof props</td><td>60 %</td><td>18.9 / 22.5 mm</td><td>–</td></tr>
+        </tbody></table></div></details>
+      <details><summary>Stairs</summary><ul>
+        <li><b>Main hall → 2nd floor:</b> spiral stair, Ø1.80, with a steel centre column, pine treads and a balustrade. 17 risers of 188 mm, each step turns 24°. On the walking line, 0.55 m from the centre, the going is 230 mm, so 2R+G = 607 mm, inside the comfortable 600–640. Usable width is about 0.80 m. One full turn rises 2.82 m, so you never hit your head. It sits between the north wall and log 1, so the floor opening is only 1.92 × 2.11 m.</li>
+        <li><b>2nd floor → attic:</b> straight, 0.90 m wide, 14 risers of 181 mm, goings 235 mm, 37°, 2R+G = 597 mm. It rises south along the outer wall and arrives under the ridge with about 2.0 m of headroom.</li>
+        <li>Beds, mattresses and wardrobes can't go up a spiral. They come in through the outer landing door, which now opens into bedroom 1.</li>
+      </ul></details>
+      <details><summary>Rooms</summary><ul>
+        <li><b>Bedroom 1, south:</b> about 15.6 m². King bed, wardrobe, desk under the window, door to the kitchen. The old outer landing door now opens into this room: keep it as a second way out, or fit a glazed door.</li>
+        <li><b>Bedroom 2, north-west:</b> 3.25 × 3.15 = 10.2 m², with both north windows. Queen bed, wardrobe, desk under a window.</li>
+        <li><b>Hall:</b> a small square in the north-east, holding the spiral and the foot of the attic stair. It has no window.</li>
+      </ul></details>
+      <details open><summary>Pros and cons</summary><ul class="pc">
+        <li class="pro">The logs aren't cut or removed, and there are no posts.</li>
+        <li class="pro">The main hall stays open: the stair takes only a 1.8 × 1.8 m corner.</li>
+        <li class="pro">The biggest bedroom 1 so far. Bedroom 2 keeps both windows. The attic is usable.</li>
+        <li class="con">A spiral is less comfortable than a straight stair: its inner end is narrow, small children need a hand, and you can't carry furniture on it.</li>
+        <li class="con">The spiral stands in front of the 1st-floor north-east window, and the 2nd-floor hall has no daylight.</li>
+        <li class="con">The landing door opens into bedroom 1.</li>
+        <li class="con">The most expensive variant: the spiral stair costs more than a straight one.</li>
+      </ul></details>
+      <details><summary>Cost breakdown</summary><div class="cost" data-cost="v4"></div></details>
+    </section>
+
+    <section data-var="v5" hidden>
+      <p class="lead"><b>Spiral stair in the north-west corner, next to the entrance doors. The logs stay in one piece, with no posts.</b> ≈ <span data-total="v5"></span>.</p>
+      <details open><summary>Why this position</summary>
+        <p>It's the same idea as V4, mirrored. The spiral fits between the north wall and log 1, so no log is cut. It stands right by the entrance doors, the first thing you reach when you come in, and the east side of the main hall stays completely free.</p>
+        <p>On the 2nd floor the hall gets the north-west window, so it's bright. The attic stair rises south along the west wall, and bedroom 2 moves to the north-east.</p></details>
+      <details class="why"><summary>Decision rationale · Обоснование решения</summary>
+        <div class="lang" lang="en"><h3>English</h3>
+<p><b>The structure is the same as V4.</b> The logs are renewed in the same place as glulam GL24h 160×360, in one piece from wall to wall: 56 %, sag 11.4 mm against a 21.0 mm limit, 10.4 Hz. No cuts and no posts.</p>
+<p><b>The spiral opening</b> is 1.92 × 2.11 m in the north bay, between the west wall, the north wall and beam 1. Only the small joists are left out, with a doubled joist on the east edge (52 %). The spiral column stands on the ground slab.</p>
+<p><b>Why the west and not the east:</b> the 2nd-floor hall gets daylight from the north-west window, and the spiral is next to the entrance.</p>
+<p><b>Why it's ranked below V4:</b> bedroom 2 keeps only one north window, and the spiral stands in front of the 1st-floor west window. The kitchen door stays where it is: bedroom 1 reaches the kitchen wall in the south-west corner, behind the top of the attic stair.</p>
+</div>
+        <div class="lang" lang="ru"><h3>Русский</h3>
+<p><b>Конструкция та же, что в В4.</b> Брёвна заменяются на том же месте клеёными балками GL24h 160×360, цельными от стены до стены: 56 %, прогиб 11,4 мм при допустимых 21,0 мм, 10,4 Гц. Без резки и без стоек.</p>
+<p><b>Проём под винтовую лестницу</b> 1,92 × 2,11 м в северном пролёте, между западной стеной, северной стеной и балкой 1. Не ставятся только мелкие балки, по восточному краю — сдвоенная балка (52 %). Стойка лестницы стоит на бетонном полу.</p>
+<p><b>Почему запад, а не восток:</b> холл 2-го этажа получает дневной свет из северо-западного окна, а лестница стоит рядом со входом.</p>
+<p><b>Почему он ниже В4:</b> у спальни 2 остаётся только одно северное окно, а лестница стоит перед западным окном 1-го этажа. Дверь в кухню остаётся на месте: спальня 1 выходит к стене кухни в юго-западном углу, за верхом чердачной лестницы.</p>
+</div>
+      </details>
+      <details><summary>Structure and checks</summary><ul>
+        <li><b>2nd floor:</b> two glulam beams GL24h 160×360 on the old log lines, in one piece from wall to wall. C24 joists 60×160 every 400 mm between them.</li>
+        <li><b>Spiral opening:</b> 1.92 × 2.11 m in the north-west corner of the north bay, with a doubled trimmer joist.</li>
+        <li><b>Attic:</b> joists 75×250 every 400 mm, wall to wall, usable. The stair opening is against the west wall.</li>
+      </ul>
+        <div class="tw"><table class="ck"><thead><tr><th>Member</th><th>Bending</th><th>Sag / limit</th><th>Bounce</th></tr></thead><tbody>
+          <tr><td>Beams GL24h 160×360, wall to wall, span 5.04, not cut</td><td>56 %</td><td>11.4 / 21.0 mm</td><td>10.4 Hz</td></tr>
+          <tr><td>Floor joists 60×160 between the beams</td><td>29 %</td><td>2.2 / 8.9 mm</td><td>23 Hz</td></tr>
+          <tr><td>Trimmer 2 × 60×160 at the spiral opening</td><td>52 %</td><td>3.6 / 8.8 mm</td><td>–</td></tr>
+          <tr><td>Attic joists 75×250, span 5.53</td><td>51 %</td><td>15.8 / 22.5 mm</td><td>10.9 Hz</td></tr>
+          <tr><td>Attic joists 3 × 75×250 under the roof props</td><td>60 %</td><td>18.9 / 22.5 mm</td><td>–</td></tr>
+        </tbody></table></div></details>
+      <details><summary>Stairs</summary><ul>
+        <li><b>Main hall → 2nd floor:</b> spiral stair, Ø1.80, with a steel centre column, pine treads and a balustrade. 17 risers of 188 mm, each step turns 24°. On the walking line, 0.55 m from the centre, the going is 230 mm, so 2R+G = 607 mm, inside the comfortable 600–640. Usable width is about 0.80 m. One full turn rises 2.82 m, so you never hit your head. It sits between the north wall and log 1, so the floor opening is only 1.92 × 2.11 m.</li>
+        <li><b>2nd floor → attic:</b> straight, 0.90 m wide, 14 risers of 181 mm, goings 235 mm, 37°, 2R+G = 597 mm. It rises south along the outer wall and arrives under the ridge with about 2.0 m of headroom.</li>
+        <li>Beds, mattresses and wardrobes can't go up a spiral. They come in through the outer landing door, which now opens into bedroom 1.</li>
+      </ul></details>
+      <details><summary>Rooms</summary><ul>
+        <li><b>Bedroom 1, south:</b> about 15.7 m². King bed, wardrobe, desk under the window, door to the kitchen. The landing door opens into this room.</li>
+        <li><b>Bedroom 2, north-east:</b> 3.27 × 3.15 = 10.3 m², with one north window. Queen bed, a 2.25 m wardrobe, desk under the window.</li>
+        <li><b>Hall:</b> north-west, holding the spiral and the foot of the attic stair, lit by the north-west window.</li>
+      </ul></details>
+      <details open><summary>Pros and cons</summary><ul class="pc">
+        <li class="pro">The logs aren't cut or removed, and there are no posts.</li>
+        <li class="pro">The stair is right by the entrance, and the east side of the main hall stays free.</li>
+        <li class="pro">The 2nd-floor hall has daylight. Bedroom 1 is large and the attic is usable.</li>
+        <li class="con">Bedroom 2 has only one window.</li>
+        <li class="con">The spiral stands in front of the 1st-floor west window.</li>
+        <li class="con">Same spiral drawbacks as V4: less comfortable, and furniture comes in through the landing door, which opens into bedroom 1.</li>
+        <li class="con">Costs about 1 000 € more than V1.</li>
+      </ul></details>
+      <details><summary>Cost breakdown</summary><div class="cost" data-cost="v5"></div></details>
+    </section>
+
+  </div>
+  <h2 class="dh">View</h2>
+  <div class="grid" role="group" aria-label="Camera">
+    <button data-view="iso" aria-pressed="true">3D</button><button data-view="top" aria-pressed="false">Top</button><button data-view="north" aria-pressed="false">North side</button><button data-view="f1" aria-pressed="false">1st floor</button><button data-view="video" aria-pressed="false">Terrace</button><button data-view="attic" aria-pressed="false">Attic</button><button data-view="attic2" aria-pressed="false">Attic 2</button><button data-view="plan2" aria-pressed="false">2nd floor plan</button><button data-view="rooms" aria-pressed="false">Bedrooms</button><button data-view="hall" aria-pressed="false">Main hall inside</button>
+  </div>
+  <h2 class="dh">Show</h2>
+  <div class="grid" role="group" aria-label="Layers">
+    <label class="tog"><input type="checkbox" data-layer="roof" checked>Roof</label>
+      <label class="tog"><input type="checkbox" data-layer="attic" checked>Attic</label>
+      <label class="tog"><input type="checkbox" data-layer="f2" checked>2nd floor</label>
+      <label class="tog"><input type="checkbox" data-layer="labels">Labels</label>
+      <label class="tog"><input type="checkbox" id="xray">See-through</label>
+      <label class="tog"><input type="checkbox" data-layer="context" checked>Context</label>
+  </div>
+  <details class="notes">
+    <summary>Sources, conflicts, assumptions</summary>
+    <div>
+      <h2>From the plan (Floor_Plans_CAD_1st_and_2nd_Floor.pdf)</h2>
+      <ul>
+        <li>1st floor: Main hall 5.04 × 6.30 with two beams 0.14 × 0.30, soffit 2.60, at 2.12 and 4.18 from the north wall; Room 1.2 2.71 × 2.98 (h 2.74, door 0.82, h 1.94); Room 1.3 (h 2.75); Stair hall 2.20 × 5.49 (h 3.00); hall door h 2.16; stair 0.77 wide; 1.20 opening in the north wall.</li>
+        <li>2nd floor: Upper main hall 5.53 × 6.55 (h 2.31 to beam NW, 2.27 NE, 2.24 SW, 2.20 SE); Room 2.1 kitchen 2.14 × 3.15 (h 2.55); Room 2.2 WC 1.28 × 1.67 (h 2.30); landing 2.40 × 1.20; hall 0.81; stairwell; both windows; three doors.</li>
+        <li>Wall thicknesses are taken off the drawing at 1:50: outer 0.25, partitions 0.14 and 0.12.</li>
+      </ul>
+      <h2>Changed from your comments (rev 5)</h2>
+      <ul>
+        <li>Your measurements: 6.28 from the landing wall to the south wall, and 5.45 across the terrace. The south wall moves 0.78 south on both floors, which gives 1.22 m between the WC and the south wall for the ladder and the chimney. The 1st-floor stair hall becomes 6.28 long and Room 1.3 becomes 3.18, and the stair now has normal 0.29 goings.</li>
+        <li>Attic 2 roof: a single slope, highest along its south wall (the door wall), going straight down to the main roof. No ridge.</li>
+        <li>Chimney 2 moved to the north-west corner of attic 2, where you pinned it.</li>
+      </ul>
+      <h2>Changed earlier (rev 4)</h2>
+      <ul>
+        <li>Two separate attics with tiled roofs and no opening between them. The main roof's ridge is at 4.26 from the north wall, with a low eave on the street side. Attic 2 covers the whole kitchen and runs along the landing side. Its door is in its south wall, left of centre, onto the WC roof. A second chimney (hollow brick) stands inside it.</li>
+        <li>Steel ladder moved to the corner south of the WC, next to the chimney, up to the WC roof.</li>
+        <li>Stair: it starts at the new main entrance (single door, south wall) and rises north to the 2nd-floor landing. The stairwell parapet is open where it arrives.</li>
+        <li>1st floor: the Room 1.2 door is moved north, and the wall between Room 1.3 and the stair hall is removed.</li>
+        <li>North windows moved closer to the doors; the 1st-floor west window sits lower than the east one. 2nd-floor windows moved to your pins.</li>
+      </ul>
+      <h2>Changed earlier (rev 3)</h2>
+      <ul>
+        <li>North doors: the plan's "window" is a double door with both leaves open. Canopy kept only on the landing side.</li>
+      </ul>
+      <h2 class="warn">Conflicts on the plan (modelled as noted)</h2>
+      <ul>
+        <li>Main hall: 5.04 wide at the north wall but 4.93 at the south; 6.31 long on the west side, 6.28 on the east. Modelled 5.04 × 6.30.</li>
+        <li>Beam spacing 2.12 + 1.92 + 2.06 plus two 0.14 beams = 6.38, not 6.30.</li>
+        <li>Room 1.2: 2.93 on one side, 3.05 on the other, labelled 2.98. Modelled 2.98.</li>
+        <li>Room 1.3: labelled 2.71 × 2.42, with a "3.42*" width. With your 6.28 it is 3.18 long.</li>
+        <li>Stair hall: 2.20 at the bottom, 2.41 at the door line.</li>
+        <li>Stairwell is labelled 2.28 × 3.32 but drawn 2.34 × 3.26. The drawn size is the one that fits the 2.40 landing and 0.81 hall, so it's modelled as drawn. The "2.25" under the stairwell is drawn 2.40.</li>
+        <li>Stair hall labelled 5.49 long on the 1st floor; your 6.28 is used, with outer walls flush on both floors.</li>
+        <li>The 2nd floor is 0.49 wider and 0.25 longer than the 1st floor. Modelled with the outer faces flush, so the 1st-floor walls are 0.50 thick on the north, east and west.</li>
+        <li>Stairs: the 1st-floor plan draws the flight up to 6.55 from the north wall, but on the 2nd floor it arrives at the landing at 7.76. Modelled from 12.11 up to 7.76: 16 risers of 0.20 with 0.29 goings. On the 2nd-floor plan the flight is drawn about 0.24 further east than on the 1st floor; the 1st-floor position is used.</li>
+        <li>The plan draws the north double door as a window, shows no main entrance in the south wall, and draws a wall between Room 1.3 and the stair hall.</li>
+              </ul>
+      <h2>Not on the plan (from the video or assumed)</h2>
+      <ul>
+        <li>2nd-floor level +3.20 (1st-floor stair-hall height 3.00 plus a 0.20 floor). Window sills 0.90–1.00, heads 1.90–2.10; 2nd-floor doors 2.00 high; north doors 2.10 high, main entrance 0.80 × 2.00.</li>
+        <li>North-facade windows: 0.80 wide, centred on your pins; sizes read off the video.</li>
+        <li>Roof heights: main roof 25°, street-side eave +2.75 above the 2nd floor, ridge +4.97, valley between the roofs +3.98. Attic 2: top of its single slope +5.00 at the south wall, door 0.80 × 1.65. Chimney 2: 0.45 × 0.45, top +5.48.</li>
+        <li>Brick pillar and steel prop in the main attic, steel prop in attic 2: placed from the video and photos.</li>
+        <li>Chimney size and height (0.55 × 0.44, top +3.80 above the 2nd floor), stairwell parapets 0.50 with rails at 0.95, canopy slab over the landing, east wall 2.30 and south parapet 1.00 around the open terrace.</li>
+        <li>Left out: boards, loose bricks, sanitary ware, worktop, lamp, cracks, stains, and every door leaf except the open north doors and the main entrance door.</li>
+      </ul>
+      <h2>Coordinates</h2>
+      <ul><li>Metres. Origin is the north-west inner corner of the 1st-floor main hall, at 1st-floor level. x runs east, z runs south (plan north is −z), y is up.</li></ul>
+      <p id="cstate">Comments: checking…</p>
+    </div>
+  </details>
+</aside>
+<div id="hint" class="hint card" hidden>Tap or click a spot on the model. Esc cancels.</div>
+<div id="note" class="note card" hidden>
+  <p>Comment on <b id="noteWhere"></b></p>
+  <p>Pinned comments work when you open this page in claude.ai as its owner or a team member. Here you can write the note and copy it to send.</p>
+  <textarea id="noteText" aria-label="Comment text" placeholder="What should change here?"></textarea>
+  <div class="row"><button id="noteCopy" class="primary">Copy note</button><button id="noteClose">Close</button></div>
+</div>
+<footer class="bottom">
+  <div id="readout" class="card readout">Drag to orbit, two fingers to pan, pinch or scroll to zoom. Hover a surface to see what it is.</div>
+</footer>
+<div id="err" class="card" hidden></div>
+
+<script type="module">
+// full URLs instead of an import map: older phone browsers (iOS before 16.4) don't support import maps
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/+esm';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/controls/OrbitControls.js/+esm';
+window.__ok = true;
+const $ = s => document.querySelector(s);
+const stage = $('#stage');
+const renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+const cvs = renderer.domElement;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
+camera.position.set(15, 13, 21);
+const controls = new OrbitControls(camera, cvs);
+controls.target.set(2.5, 3, 6); controls.enableDamping = true; controls.dampingFactor = 0.12;
+controls.minDistance = 0.6; controls.maxDistance = 80;
+
+const hemi = new THREE.HemisphereLight(0xe3edf6, 0x8d8273, 1.1); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.4); sun.position.set(16, 24, 14);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 80}); sun.shadow.bias = -0.0004;
+sun.target.position.set(2.5, 2, 6); scene.add(sun, sun.target);
+
+// ---------- materials ----------
+function tex(draw, rep, w = 256, h = 256) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const noise = (base, amp, rep) => tex((g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 5000; i++) { const v = Math.random() < .5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${Math.random() * amp})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, rep);
+const bricks = rep => tex((g, w, h) => { g.fillStyle = '#d9c7b4'; g.fillRect(0, 0, w, h);
+  for (let r = 0; r < 8; r++) for (let c = -1; c < 4; c++) { g.fillStyle = `hsl(${14 + Math.random() * 8} 55% ${44 + Math.random() * 8}%)`; g.fillRect(c * 64 + (r % 2) * 32 + 2, r * 32 + 2, 60, 28); } }, rep);
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({color, roughness: .9, metalness: 0, ...o});
+const M = {
+  render: std('#fff', {map: noise('#ebe7df', .06, [2, 2])}),
+  inner: std('#fff', {map: noise('#e2ddd3', .06, [2, 2])}),
+  grey: std('#fff', {map: noise('#d8d4cb', .1, [2, 2])}),
+  stucco: std('#fff', {map: noise('#b4ab9c', .18, [3, 3])}),
+  concrete: std('#fff', {map: noise('#a7a196', .14, [4, 4])}),
+  slab: std('#fff', {map: noise('#bdb7ac', .1, [5, 5])}),
+  brick: std('#fff', {map: bricks([2, 2])}),
+  timber: std('#7d5636'), oldTimber: std('#5d4530'), board: std('#9b7a58'),
+  tile: std('#b45f39', {side: THREE.DoubleSide}), tileUnder: std('#9b4e2e', {side: THREE.DoubleSide}),
+  brown: std('#7a3d22'), white: std('#f4f2ec'), green: std('#2f6a52'),
+  glass: std('#9fb7c4', {transparent: true, opacity: .35, roughness: .1}),
+  steel: std('#26282b', {metalness: .5, roughness: .5}), rail: std('#8d5a38', {metalness: .4, roughness: .6}),
+  figure: std('#4f6b8a', {transparent: true, opacity: .55}), door: std('#8b9298', {metalness: .3, roughness: .6}),
+  pine: std('#c9a277'), glulam: std('#d9a965'), osb: std('#c8a96e'), furn: std('#e4ddd0'), bed: std('#7f97ab'),
+};
+
+// ---------- builders ----------
+const L = {f1: new THREE.Group(), f2: new THREE.Group(), attic: new THREE.Group(), roof: new THREE.Group(), context: new THREE.Group()};
+Object.values(L).forEach(g => scene.add(g));
+const picks = [];
+function addMesh(me, part, g) { me.castShadow = me.receiveShadow = true; me.userData.part = part; g.add(me); picks.push(me); return me; }
+function box(part, x0, x1, y0, y1, z0, z1, m, g) {
+  const me = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
+  me.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return addMesh(me, part, g);
+}
+// wall along axis ('x' or 'z') from a0..a1, thickness t0..t1, with holes {a,b,y0,y1}
+function wall(part, axis, t0, t1, a0, a1, y0, y1, holes, m, g) {
+  const P = []; let c = a0;
+  for (const h of [...holes].sort((p, q) => p.a - q.a)) {
+    if (h.a > c) P.push([c, h.a, y0, y1]);
+    if (h.y0 > y0) P.push([h.a, h.b, y0, Math.min(h.y0, y1)]);
+    if (h.y1 < y1) P.push([h.a, h.b, Math.max(h.y1, y0), y1]);
+    c = h.b;
+  }
+  if (a1 > c) P.push([c, a1, y0, y1]);
+  for (const [p0, p1, q0, q1] of P) if (q1 > q0 + 1e-4) axis === 'x' ? box(part, p0, p1, q0, q1, t0, t1, m, g) : box(part, t0, t1, q0, q1, p0, p1, m, g);
+}
+function frame(part, axis, t0, t1, h, m, g, glazed) {
+  const tm = (t0 + t1) / 2, d = .035, f = .06;
+  const B = (a0, a1, y0, y1, mm = m) => axis === 'x' ? box(part, a0, a1, y0, y1, tm - d, tm + d, mm, g) : box(part, tm - d, tm + d, y0, y1, a0, a1, mm, g);
+  B(h.a, h.a + f, h.y0, h.y1); B(h.b - f, h.b, h.y0, h.y1); B(h.a, h.b, h.y1 - f, h.y1);
+  if (glazed === undefined) return;
+  B(h.a, h.b, h.y0, h.y0 + f);
+  const mid = (h.a + h.b) / 2; B(mid - .03, mid + .03, h.y0, h.y1);
+  if (glazed) {
+    for (const k of [1, 2]) { const y = h.y0 + (h.y1 - h.y0) * k / 3; B(h.a, h.b, y - .015, y + .015); }
+    axis === 'x' ? box(part, h.a, h.b, h.y0, h.y1, tm - .005, tm + .005, M.glass, g) : box(part, tm - .005, tm + .005, h.y0, h.y1, h.a, h.b, M.glass, g);
+  }
+}
+const Yv = new THREE.Vector3(0, 1, 0);
+function pipe(part, a, b, r, m, g) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
+  const me = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 10), m);
+  me.position.copy(A).add(B).multiplyScalar(.5); me.quaternion.setFromUnitVectors(Yv, d.normalize()); return addMesh(me, part, g);
+}
+// slab between x0..x1, z0..z1 whose underside has its own height at each corner [NW, NE, SW, SE]
+function tiltSlab(part, x0, x1, z0, z1, ys, th, m, g) {
+  const [nw, ne, sw, se] = ys, P = [];
+  const c = [[x0, nw, z0], [x1, ne, z0], [x0, sw, z1], [x1, se, z1]];
+  for (const [x, y, z] of c) P.push(x, y, z); for (const [x, y, z] of c) P.push(x, y + th, z);
+  const I = [0, 1, 2, 1, 3, 2, 4, 6, 5, 5, 6, 7, 0, 4, 1, 1, 4, 5, 2, 3, 6, 3, 7, 6, 0, 2, 4, 2, 6, 4, 1, 5, 3, 3, 5, 7];
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I);
+  const ng = geo.toNonIndexed(); ng.computeVertexNormals();
+  return addMesh(new THREE.Mesh(ng, std('#d9d3c7', {side: THREE.DoubleSide})), part, g);
+}
+
+// ================= 1ST FLOOR (from plan) =================
+const G1 = L.f1, F = 3.2, T = 3.0; // 2nd-floor level, underside of 2nd-floor slab
+const SZ = 6.44 + 6.28, SO = SZ + .25; // south wall inner / outer face: 6.28 from the landing wall (your measurement)
+box('Ground slab', -.495, 5.535, -.25, 0, -.495, SO, M.slab, G1);
+// north facade from your comments and the video: double door (both leaves open) between two white windows
+const dN = {a: 1.92, b: 3.12, y0: 0, y1: 2.1}, w1a = {a: .63, b: 1.43, y0: .85, y1: 1.80}, w1b = {a: 3.90, b: 4.70, y0: 1.05, y1: 2.05};
+wall('1F north outer wall, 0.50 thick assumed', 'x', -.495, 0, -.495, 5.535, 0, T, [w1a, dN, w1b], M.render, G1);
+frame('1F entrance double door 1.20 (h 2.10 assumed)', 'x', -.495, 0, dN, M.oldTimber, G1);
+box('1F entrance door leaf, open (video)', 1.98, 2.03, .02, 2.04, 0, .6, M.board, G1);
+box('1F entrance door leaf, open (video)', 3.01, 3.06, .02, 2.04, 0, .6, M.board, G1);
+frame('1F main hall west window 0.80, white, sill 0.85 (size assumed)', 'x', -.495, 0, w1a, M.white, G1, true);
+frame('1F main hall east window 0.80, white, sill 1.05 (size assumed)', 'x', -.495, 0, w1b, M.white, G1, true);
+box('1F west outer wall, 0.50 thick assumed', -.495, 0, 0, T, 0, SZ, M.render, G1);
+box('1F east outer wall, 0.50 thick assumed', 5.04, 5.535, 0, T, 0, SZ, M.render, G1);
+const dS = {a: 3.95, b: 4.75, y0: 0, y1: 2.0};
+wall('1F south outer wall, 0.25 (main entrance)', 'x', SZ, SO, -.495, 5.535, 0, T, [dS], M.render, G1);
+frame('1F main entrance, single door 0.80 (h 2.00 assumed)', 'x', SZ, SO, dS, M.door, G1);
+box('1F main entrance door leaf, grey metal, open outward (video)', 4.71, 4.75, .02, 1.98, SO, SO + .8, M.door, G1);
+const dHall = {a: 2.83, b: 3.87, y0: 0, y1: 2.16};
+wall('1F partition main hall / stair hall, 0.14 (door h 2.16)', 'x', 6.30, 6.44, 0, 5.04, 0, T, [dHall], M.inner, G1);
+frame('1F hall door frame, h 2.16', 'x', 6.30, 6.44, dHall, M.brown, G1);
+const d12 = {a: 6.77, b: 7.59, y0: 0, y1: 1.94};
+wall('1F Room 1.2 east wall, 0.12 (door 0.82, h 1.94)', 'z', 2.71, 2.83, 6.44, 9.54, 0, T, [d12], M.inner, G1);
+frame('1F Room 1.2 door frame, 0.82 × 1.94', 'z', 2.71, 2.83, d12, M.brown, G1);
+box('1F Room 1.2 south wall, 0.12 (Room 1.3 is open to the stair hall)', 0, 2.83, 0, T, 9.42, 9.54, M.inner, G1);
+box('1F main hall ceiling beam 0.14 × 0.30, soffit h 2.60', 0, 5.04, 2.6, 2.9, 2.12, 2.26, M.timber, G1);
+box('1F main hall ceiling beam 0.14 × 0.30, soffit h 2.60', 0, 5.04, 2.6, 2.9, 4.18, 4.32, M.timber, G1);
+const FP = new THREE.Group(); L.f2.add(FP); // 2nd-floor floor package: hidden with the 2nd floor to see into the 1st
+box('1F main hall ceiling (above beams, h 2.90 assumed)', 0, 5.04, 2.9, T, 0, 6.30, M.board, FP);
+box('1F Room 1.2 ceiling, h 2.74', 0, 2.71, 2.74, T, 6.44, 9.42, M.inner, FP);
+box('1F Room 1.3 ceiling, h 2.75', 0, 2.71, 2.75, T, 9.54, SZ, M.inner, FP);
+// stair 0.77 wide against the east wall: up from the main entrance, rising north to the 2F landing, 16 risers of 0.20
+{ const z1 = 7.76, n = 15, g = .29, z0 = z1 + n * g, r = F / (n + 1);
+  for (let i = 0; i < n; i++) box('Stair 0.77 wide, entrance up to the 2F landing (16 risers 0.20, goings 0.29)', 4.27, 5.04, Math.max(0, (i + 1) * r - .35), (i + 1) * r, z0 - (i + 1) * g, z0 - i * g, M.concrete, G1); }
+// 2nd-floor slab with the stairwell opening (inner stairwell X 2.945..5.285, Z 7.76..11.02)
+const sl = '2F floor slab, level +3.20 (assumed)';
+const slabMain = box(sl, -.495, 5.535, T, F, -.495, 7.76, M.slab, FP);
+box(sl, -.495, 2.945, T, F, 7.76, 11.02, M.slab, FP);
+box(sl, 5.205, 5.535, T, F, 7.76, 11.02, M.slab, FP);
+box(sl, -.495, 5.535, T, F, 11.02, SO, M.slab, FP);
+
+// ================= 2ND FLOOR (from plan) =================
+const G2 = L.f2, A = L.attic, y = v => F + v;
+const HC = 2.2, NE = 2.75; // wall split between 2F and attic layers; north eave (street photos)
+// outer walls
+const w2a = {a: .65, b: 1.45, y0: y(1), y1: y(2)}, w2b = {a: 2.15, b: 2.95, y0: y(1), y1: y(2)};
+wall('2F north outer wall, 0.25 (two windows)', 'x', -.495, -.245, -.495, 5.535, y(0), y(HC), [w2a, w2b], M.render, G2);
+for (const w of [w2a, w2b]) {
+  frame('2F north window 0.80, white, roller shutter (size assumed)', 'x', -.495, -.245, w, M.white, G2, true);
+  box('2F north window roller-shutter box (video)', w.a - .05, w.b + .05, w.y1, w.y1 + .2, -.53, -.495, M.white, G2);
+}
+box('Attic north knee wall, eave +2.75 (street photos)', -.495, 5.535, y(HC), y(NE), -.495, -.245, M.render, A);
+box('2F west outer wall, 0.25 (Upper main hall)', -.495, -.245, y(0), y(HC), -.245, 6.44, M.render, G2);
+box('2F west outer wall, 0.25 (Room 2.1 kitchen)', -.495, -.245, y(0), y(2.75), 6.44, 9.71, M.render, G2);
+box('2F west outer wall, 0.25 (Room 2.2 WC)', -.495, -.245, y(0), y(2.45), 9.71, 11.50, M.render, G2);
+box('2F west outer wall, parapet 1.00 (assumed)', -.495, -.245, y(0), y(1), 11.50, SZ, M.render, G2);
+box('2F east outer wall, 0.25 (Upper main hall)', 5.285, 5.535, y(0), y(HC), -.245, 6.44, M.render, G2);
+box('2F east outer wall along terrace, h 2.30 (assumed); inner width 5.45 (your measurement)', 5.205, 5.535, y(0), y(2.3), 6.44, SZ, M.render, G2);
+box('2F south outer wall, parapet 1.00 (assumed)', -.495, 5.535, y(0), y(1), SZ, SO, M.render, G2);
+// Upper main hall south wall: window 0.90 + door, attic openings above
+const wOk = {a: 2.015, b: 2.915, y0: y(.9), y1: y(2)}, dUp = {a: 4.415, b: 5.205, y0: y(0), y1: y(2)};
+wall('2F wall Upper main hall / landing, 0.14 (window 0.90, door)', 'x', 6.30, 6.44, -.245, 5.285, y(0), y(HC), [wOk, dUp], M.render, G2);
+frame('2F window (OKHO) 0.90, white frame', 'x', 6.30, 6.44, wOk, M.white, G2, true);
+frame('2F door frame to Upper main hall (green, h 2.00 assumed)', 'x', 6.30, 6.44, dUp, M.green, G2);
+// (the solid wall between the two attics is built with the roofs below)
+// Upper main hall ceiling: underside heights from the plan h-tags
+tiltSlab('2F Upper main hall ceiling: h 2.31 NW (to beam), 2.27 NE, 2.24 SW, 2.20 SE', -.245, 5.285, -.245, 6.30, [y(2.31), y(2.27), y(2.24), y(2.20)], .26, M.slab, G2);
+// Room 2.1 (kitchen)
+const d21 = {a: 6.80, b: 7.65, y0: y(0), y1: y(2)};
+wall('2F Room 2.1 kitchen east wall, 0.12 (door)', 'z', 1.895, 2.015, 6.44, 9.71, y(0), y(2.55), [d21], M.grey, G2);
+frame('2F Room 2.1 door frame (h 2.00 assumed)', 'z', 1.895, 2.015, d21, M.brown, G2);
+const w21 = {a: 1.175, b: 1.815, y0: y(.95), y1: y(2)};
+wall('2F wall Room 2.1 / Room 2.2, 0.12 (window 0.64)', 'x', 9.59, 9.71, -.245, 1.895, y(0), y(2.55), [w21], M.render, G2);
+frame('2F Room 2.1 window (OKHO) 0.64, brown timber', 'x', 9.59, 9.71, w21, M.brown, G2, true);
+box('2F Room 2.1 roof slab (ceiling h 2.55), floor of attic 2', -.495, 2.015, y(2.55), y(2.75), 6.44, 9.71, M.slab, G2);
+// Room 2.2 (WC)
+const d22 = {a: 10.45, b: 11.20, y0: y(0), y1: y(2)};
+wall('2F Room 2.2 WC east wall, 0.12 (door)', 'z', 1.035, 1.155, 9.71, 11.50, y(0), y(2.3), [d22], M.render, G2);
+frame('2F Room 2.2 door frame (h 2.00 assumed)', 'z', 1.035, 1.155, d22, M.brown, G2);
+box('2F Room 2.2 WC south wall, 0.12', -.245, 1.035, y(0), y(2.3), 11.38, 11.50, M.render, G2);
+box('2F Room 2.2 roof slab (ceiling h 2.30)', -.495, 1.155, y(2.3), y(2.45), 9.71, 11.50, M.slab, G2);
+// stairwell walls (plan) as parapets with rails (video)
+const pa = '2F stairwell wall, 0.12 (parapet 0.50 from video)';
+box(pa, 2.825, 4.27, y(0), y(.5), 7.64, 7.76, M.grey, G2); // open from x 4.27 to the east wall: top of the stair
+box(pa, 2.825, 2.945, y(0), y(.5), 7.76, 11.02, M.grey, G2);
+box(pa, 2.825, 5.205, y(0), y(.5), 11.02, 11.14, M.grey, G2);
+box('Stairwell parapet brick cap (video)', 2.8, 4.27, y(.5), y(.56), 7.62, 7.78, M.brick, G2);
+box('Stairwell parapet brick cap (video)', 2.8, 2.97, y(.5), y(.56), 7.78, 11.0, M.brick, G2);
+box('Stairwell parapet brick cap (video)', 2.8, 5.205, y(.5), y(.56), 11.0, 11.16, M.brick, G2);
+const posts = [[2.885, 7.70], [4.18, 7.70], [2.885, 11.08], [5.115, 11.08]];
+posts.forEach(([px, pz]) => box('Stairwell concrete post (video)', px - .09, px + .09, y(0), y(1.05), pz - .09, pz + .09, M.render, G2));
+[[0, 1], [0, 2], [2, 3]].forEach(([i, j]) => pipe('Stairwell steel pipe railing (video)', [posts[i][0], y(.95), posts[i][1]], [posts[j][0], y(.95), posts[j][1]], .025, M.rail, G2));
+box('Canopy slab over the landing side, floor of attic 2 (video)', 2.015, 5.205, y(2.3), y(2.45), 6.44, 7.30, M.slab, G2);
+// chimney in the south-west terrace corner, behind the steel ladder (your comment + video; size assumed)
+{ const c0 = 11.91, c1 = c0 + .44; // chimney 0.55 × 0.44 against the west wall, right behind the ladder (your pin at z 12.13; size assumed)
+  box('Chimney shaft, against the west wall right behind the steel ladder (size assumed)', -.245, .30, y(0), y(3.4), c0, c1, M.concrete, G2);
+  [[-.245, c0], [.18, c0], [-.245, c1 - .12], [.18, c1 - .12]].forEach(([px, pz]) => box('Chimney cap pier (video)', px, px + .12, y(3.4), y(3.7), pz, pz + .12, M.concrete, G2));
+  box('Chimney cap slab (video)', -.32, .38, y(3.7), y(3.8), c0 - .06, c1 + .06, M.concrete, G2); }
+// steel ladder south of the WC, up to the WC roof and the door of attic 2 (your pin + photo)
+{ const lz0 = 12.15, lz1 = 11.53, top = y(2.45), lad = 'Steel ladder, terrace to the WC roof (photo)', dz = (lz1 - lz0) / (top - y(0));
+  for (const lx of [.35, .75]) pipe(lad, [lx, y(0), lz0], [lx, top + .85, lz1 + dz * .85], .025, M.rail, G2);
+  for (let yy = y(.3); yy < top; yy += .3) { const zz = lz0 + dz * (yy - y(0)); pipe(lad, [.35, yy, zz], [.75, yy, zz], .018, M.rail, G2); } }
+
+// ================= ROOFS AND ATTICS (your comments + photos; heights assumed) =================
+// wall outline in the z–y plane, extruded across x0..x1
+function gable(part, x0, x1, pts, m, g) {
+  const sh = new THREE.Shape(pts.map(([z, yy]) => new THREE.Vector2(-z, yy)));
+  const me = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, {depth: x1 - x0, bevelEnabled: false}), m);
+  me.rotation.y = Math.PI / 2; me.position.x = x0; return addMesh(me, part, g);
+}
+// one roof slope from its high edge (zh, yh) down to (zl, yl), underside of rafters, ov past the low edge
+function slope(part, xa, xb, zh, yh, zl, yl, ov, g) {
+  const run = Math.abs(zl - zh), a = Math.atan2(yh - yl, run), Ls = Math.hypot(run, yh - yl) + ov, W = xb - xa;
+  const outer = new THREE.Group(); outer.position.set((xa + xb) / 2, yh, zh); outer.rotation.y = zl > zh ? 0 : Math.PI;
+  const s = new THREE.Group(); s.rotation.x = a; outer.add(s); g.add(outer);
+  const lb = (pp, x0, x1, y0, y1, za, zb, m) => box(pp, x0, x1, y0, y1, za, zb, m, s);
+  for (let x = -W / 2 + .06; x <= W / 2 - .05; x += .5) lb(`${part}: timber rafter`, x - .04, x + .04, 0, .14, 0, Ls, M.timber);
+  for (let z = .2; z < Ls; z += .32) lb(`${part}: batten`, -W / 2, W / 2, .14, .17, z - .02, z + .02, M.timber);
+  lb(`${part}: canal tiles`, -W / 2, W / 2, .17, .19, 0, Ls, M.tileUnder);
+  const n = Math.max(1, Math.round(W / .2)), geo = new THREE.CylinderGeometry(.08, .08, Ls + .05, 10, 1, true, -Math.PI / 2, Math.PI);
+  const inst = new THREE.InstancedMesh(geo, M.tile, n), d = new THREE.Object3D();
+  for (let i = 0; i < n; i++) { d.position.set(-W / 2 + .1 + i * .2, .19, Ls / 2); d.rotation.set(-Math.PI / 2, 0, 0); d.updateMatrix(); inst.setMatrixAt(i, d.matrix); }
+  addMesh(inst, `${part}: canal tiles`, s);
+}
+function ridgeCap(part, xa, xb, z, yy, g) {
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, xb - xa, 12, 1, true, 0, Math.PI), M.tile);
+  c.rotation.z = Math.PI / 2; c.position.set((xa + xb) / 2, yy + .24, z); addMesh(c, part, g);
+  box(`${part.replace('tiles', 'beam')}`, xa, xb, yy - .2, yy, z - .08, z + .08, M.timber, g);
+}
+const R = L.roof, k = Math.tan(25 * Math.PI / 180);
+// main roof over the Upper main hall: ridge east–west at z 4.26 (your pin), low eave on the street side
+const ZR = 4.26, YR = y(NE) + (ZR + .495) * k, ZV = 6.37, YV = YR - (ZV - ZR) * k; // ridge and valley between the two roofs
+const mainUnder = z => z <= ZR ? y(NE) + (z + .495) * k : YR - (z - ZR) * k;
+slope('Main roof, north slope (25° assumed)', -.75, 5.79, ZR, YR, -.495, y(NE), .35, R);
+slope('Main roof, south slope (25° assumed)', -.75, 5.79, ZR, YR, ZV, YV, 0, R);
+ridgeCap('Main roof ridge tiles, z 4.26 (your pin)', -.75, 5.79, ZR, YR, R);
+for (const [x0, x1, nm] of [[-.495, -.245, 'west'], [5.285, 5.535, 'east']])
+  gable(`Attic ${nm} gable`, x0, x1, [[-.495, y(HC)], [-.495, y(NE)], [ZR, YR], [6.44, mainUnder(6.44)], [6.44, y(HC)]], M.stucco, A);
+box('Wall between the two attics (no opening: they are separate)', -.495, 5.535, y(HC), YV, 6.30, 6.44, M.stucco, A);
+box('Attic perforated brick pillar (video)', 2.1, 2.4, y(2.5), mainUnder(5.65) - .02, 5.5, 5.8, M.brick, A);
+pipe('Attic steel prop (video)', [4.2, y(2.5), 5.3], [4.2, mainUnder(5.3) - .02, 5.3], .045, M.steel, A);
+// attic 2: over the whole kitchen and along the landing side, own tiled gable roof; its ridge is the highest point
+const a2 = 'Attic 2 (over the kitchen)', Z2 = 9.71, Y2 = y(5.0), n2 = (Y2 - YV) / (Z2 - ZV); // single slope: top at its south wall
+const a2North = z => YV + (z - ZV) * n2, Y73 = a2North(7.30), YS = Y2;
+slope(`${a2} roof, single slope down to the main roof`, -.75, 2.2, Z2, Y2, ZV, YV, 0, R);
+slope(`${a2} roof over the landing side`, 2.015, 5.79, 7.30, Y73, ZV, YV, 0, R);
+box(`${a2}: top edge over the south wall`, -.75, 2.2, Y2 + .14, Y2 + .26, 9.59, 9.79, M.concrete, R);
+gable(`${a2}: west wall`, -.495, -.245, [[6.44, y(NE)], [6.44, a2North(6.44)], [9.71, Y2], [9.71, y(NE)]], M.stucco, A);
+gable(`${a2}: east wall over the kitchen wall`, 1.895, 2.015, [[7.30, y(NE)], [7.30, Y73], [9.71, Y2], [9.71, y(NE)]], M.stucco, A);
+const dK = {a: 0, b: .8, y0: y(NE), y1: y(NE) + 1.65};
+wall(`${a2}: south wall, door to the WC roof (left of centre)`, 'x', 9.59, 9.71, -.495, 2.015, y(NE), YS, [dK], M.stucco, A);
+frame(`${a2}: door frame`, 'x', 9.59, 9.71, dK, M.oldTimber, A);
+box(`${a2}: south wall over the landing side`, 2.015, 5.205, y(2.45), Y73, 7.18, 7.30, M.stucco, A);
+gable(`${a2}: east gable over the landing side`, 5.285, 5.535, [[6.44, y(2.3)], [6.44, a2North(6.44)], [7.30, Y73], [7.30, y(2.3)]], M.stucco, A);
+pipe(`${a2}: steel prop (photo)`, [.3, y(NE), 8.22], [.3, a2North(8.22) - .02, 8.22], .045, M.steel, A);
+box('Chimney 2, hollow brick, NW corner of attic 2 (your pin)', -.245, .20, y(NE), y(5.4), 6.44, 6.89, M.brick, A);
+box('Chimney 2 cap', -.3, .25, y(5.4), y(5.48), 6.39, 6.94, M.concrete, A);
+
+// ---------- context ----------
+const fig = new THREE.Mesh(new THREE.CapsuleGeometry(.22, 1.31, 4, 12), M.figure); fig.position.set(1.4, .875, 4.6);
+addMesh(fig, 'Scale figure, 1.75 m', L.context);
+const axes = new THREE.AxesHelper(1); axes.position.set(0, .02, 0); L.context.add(axes);
+const grid = new THREE.GridHelper(40, 40, 0x8892a0, 0xaab3bd); grid.position.set(2.5, -.26, 6); grid.material.transparent = true; grid.material.opacity = .35; L.context.add(grid);
+
+// ================= RENOVATION VARIANTS (calc/structure_calc.py, calc/cost_calc.py) =================
+// Each variant hides the old 2F floor, 2F ceiling and the walls that get new doors, and adds its own structure,
+// stairs, partitions and furniture. 'now' shows the survey as it is.
+const vgroup = () => { const g = {f1: new THREE.Group(), fp: new THREE.Group(), f2: new THREE.Group(), at: new THREE.Group()};
+  L.f1.add(g.f1); FP.add(g.fp); L.f2.add(g.f2); L.attic.add(g.at); return g; };
+const partsOf = (...n) => picks.filter(m => n.includes(m.userData.part));
+const BASE_ONLY = [slabMain, ...partsOf('1F main hall ceiling beam 0.14 × 0.30, soffit h 2.60', '1F main hall ceiling (above beams, h 2.90 assumed)',
+  '2F Upper main hall ceiling: h 2.31 NW (to beam), 2.27 NE, 2.24 SW, 2.20 SE', '2F wall Upper main hall / landing, 0.14 (window 0.90, door)',
+  '2F wall Room 2.1 / Room 2.2, 0.12 (window 0.64)', '2F Room 2.2 WC east wall, 0.12 (door)', '2F Room 2.2 door frame (h 2.00 assumed)')];
+// slab with a rectangular hole h = {x0, x1, z0, z1}
+function slabHole(part, x0, x1, z0, z1, y0, y1, h, m, g) {
+  if (!h) return box(part, x0, x1, y0, y1, z0, z1, m, g);
+  if (h.z0 > z0 + .005) box(part, x0, x1, y0, y1, z0, h.z0, m, g); if (h.z1 < z1 - .005) box(part, x0, x1, y0, y1, h.z1, z1, m, g);
+  if (h.x0 > x0) box(part, x0, h.x0, y0, y1, h.z0, h.z1, m, g); if (h.x1 < x1) box(part, h.x1, x1, y0, y1, h.z0, h.z1, m, g);
+}
+// box along a line a→b with cross-section w (sideways) × h (up)
+function bar(part, a, b, w, h, m, g) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), me = new THREE.Mesh(new THREE.BoxGeometry(w, h, A.distanceTo(B)), m);
+  me.position.copy(A).add(B).multiplyScalar(.5); me.lookAt(B); return addMesh(me, part, g);
+}
+// straight flight rising toward +z: first riser at zb, n risers of R, n-1 treads of G, between x0..x1, from level yb
+function flight(part, x0, x1, zb, yb, n, R, G, g, guardSide) {
+  for (let i = 1; i < n; i++) box(`${part}: tread`, x0 + .04, x1 - .04, yb + i * R - .04, yb + i * R, zb + (i - 1) * G - .02, zb + i * G, M.pine, g);
+  const zt = zb + (n - 1) * G, yt = yb + n * R;
+  for (const sx of [x0 + .02, x1 - .02]) bar(`${part}: stringer`, [sx, yb + R * .2, zb - .05], [sx, yt - R * .6, zt], .04, .28, M.pine, g);
+  for (const sx of [x0 + .03, x1 - .03]) bar(`${part}: handrail`, [sx, yb + R + .9, zb], [sx, yt + .9, zt], .05, .05, M.pine, g);
+  if (guardSide !== undefined) { // balusters on the open side, two per tread
+    const gx = guardSide ? x1 - .03 : x0 + .03;
+    for (let i = 1; i < n; i++) for (const f of [.25, .75]) { const z = zb + (i - 1 + f) * G, yy = yb + i * R; box(`${part}: baluster`, gx - .015, gx + .015, yy, yy + .9, z - .015, z + .015, M.pine, g); }
+    box(`${part}: newel post`, gx - .045, gx + .045, yb, yb + R + 1.0, zb - .09, zb, M.pine, g);
+  }
+}
+// level guard from (xa,za) to (xb,zb) on floor level yb: rail 1.0 high, balusters every 0.12
+function guard(part, xa, za, xb, zb, yb, g) {
+  const len = Math.hypot(xb - xa, zb - za), n = Math.max(2, Math.ceil(len / .12));
+  bar(`${part}: rail`, [xa, yb + 1.0, za], [xb, yb + 1.0, zb], .06, .05, M.pine, g);
+  for (let i = 0; i <= n; i++) { const t = i / n, x = xa + (xb - xa) * t, z = za + (zb - za) * t, post = i === 0 || i === n;
+    box(`${part}: ${post ? 'post' : 'baluster'}`, x - (post ? .04 : .015), x + (post ? .04 : .015), yb, yb + 1.0, z - (post ? .04 : .015), z + (post ? .04 : .015), M.pine, g); }
+}
+// joists across x (E-W) at spacing s from z0 to z1, skipping 'skip' bands; inside the cut they stop at cut.x0
+function joistsEW(part, xa, xb, z0, z1, s, y0, y1, b, g, cut, skip = []) {
+  for (let z = z0 + .2; z < z1 - b / 2; z += s) {
+    if (skip.some(([a, c]) => z + b / 2 > a && z - b / 2 < c)) continue;
+    const inCut = cut && z > cut.z0 && z < cut.z1;
+    if (!inCut) box(part, xa, xb, y0, y1, z - b / 2, z + b / 2, M.pine, g);
+    else { if (cut.x0 > xa + .05) box(part, xa, cut.x0, y0, y1, z - b / 2, z + b / 2, M.pine, g); if (cut.x1 < xb - .05) box(part, cut.x1, xb, y0, y1, z - b / 2, z + b / 2, M.pine, g); }
+  }
+}
+// joists along z (N-S) at x positions, in a bay za..zb, skipping x bands and stopping at a cut
+function joistsNS(part, xs, za, zb, y0, y1, b, g, cut, skip = []) {
+  for (const x of xs) {
+    if (skip.some(([a, c]) => x + b / 2 > a && x - b / 2 < c)) continue;
+    let a = za, c = zb;
+    if (cut && x + b / 2 > cut.x0 && x - b / 2 < cut.x1) { if (cut.z0 <= za + .05 && cut.z1 >= zb - .05) continue; if (cut.z0 <= za + .05) a = cut.z1; else if (cut.z1 >= zb - .05) c = cut.z0; else { box(part, x - b / 2, x + b / 2, y0, y1, za, cut.z0, M.pine, g); a = cut.z1; } }
+    if (c - a > .05) box(part, x - b / 2, x + b / 2, y0, y1, a, c, M.pine, g);
+  }
+}
+const FT = F - .052; // top of floor joists: 2 × 15 OSB + 22 pine boards on top
+const XS = Array.from({length: 13}, (_, i) => .2 + .4 * i);
+
+// ---------- common to every variant: wall tops, kitchen / WC doors ----------
+const CG = vgroup();
+box(sl, -.495, 5.535, T, F, 6.30, 7.76, M.slab, CG.fp);
+box('Wall top under the 2F north wall', -.495, 5.535, T, F, -.495, 0, M.slab, CG.fp);
+box('Wall top under the 2F west wall', -.495, 0, T, F, 0, 6.30, M.slab, CG.fp);
+box('Wall top under the 2F east wall', 5.04, 5.535, T, F, 0, 6.30, M.slab, CG.fp);
+const dKB = {a: .35, b: 1.15, y0: y(0), y1: y(2)}, dWC = {a: .05, b: .75, y0: y(0), y1: y(2)};
+wall('2F wall bedroom 1 / kitchen, 0.14: NEW door 0.80 to the kitchen', 'x', 6.30, 6.44, -.245, 5.285, y(0), y(HC), [dKB, wOk, dUp], M.render, CG.f2);
+frame('NEW door bedroom 1 → kitchen, 0.80 × 2.00', 'x', 6.30, 6.44, dKB, M.pine, CG.f2);
+wall('2F wall kitchen / WC, 0.12: NEW WC door 0.70 from the kitchen', 'x', 9.59, 9.71, -.245, 1.895, y(0), y(2.55), [dWC, w21], M.render, CG.f2);
+frame('NEW WC door from the kitchen, 0.70 × 2.00', 'x', 9.59, 9.71, dWC, M.pine, CG.f2);
+box('2F WC east wall: old door to the terrace bricked up and rendered', 1.035, 1.155, y(0), y(2.3), 9.71, 11.50, M.render, CG.f2);
+
+// ---------- shared pieces ----------
+function deck(g, hole) { // 2F floor surface + 1F ceiling boards
+  slabHole('2F floor: 2 × 15 OSB glued and screwed + 22 mm pine boards', 0, 5.04, 0, 6.30, FT, F, hole, M.pine, g.fp);
+}
+function partitions(g, v3, top) {
+  const nm = v3 === true ? 'Partition: timber studs, mineral wool, one board each side' : 'Partition: timber studs, mineral wool, two boards each side';
+  box(`${nm} (bedroom 1 / bedroom 2)`, -.245, 3.12, y(0), y(top), 2.75, 2.87, M.inner, g.f2);
+  const dB2 = v3 === true ? {a: 1.10, b: 1.90, y0: y(0), y1: y(2)} : {a: .40, b: 1.20, y0: y(0), y1: y(2)}, dB1 = {a: 4.95, b: 5.75, y0: y(0), y1: y(2)};
+  const cw = v3 === 'v2' ? 'LOAD-BEARING corridor wall: C24 studs, carries the attic floor (never remove)' : `${nm} (bedrooms / corridor)`;
+  wall(cw, 'z', 3.12, 3.24, v3 === true ? 1.0 : -.245, 6.30, y(0), y(top), [dB2, dB1], M.inner, g.f2);
+  frame('Bedroom 2 door 0.80', 'z', 3.12, 3.24, dB2, M.pine, g.f2); frame('Bedroom 1 door 0.80', 'z', 3.12, 3.24, dB1, M.pine, g.f2);
+  if (v3 === true) box(`${nm} (bedroom 2 corner / stair nook)`, 3.12, 5.285, y(0), y(top), .88, 1.0, M.inner, g.f2);
+}
+function furniture(g, v3) {
+  const f = (p, ...a) => box(p, ...a, M.furn, g.f2), bd = (p, ...a) => box(p, ...a, M.bed, g.f2);
+  bd('King bed 180 × 200 (bedroom 1), 0.8 m free on both sides', -.165, 1.755, y(0), y(.5), 3.68, 5.48); f('Headboard', -.245, -.165, y(0), y(1.0), 3.68, 5.48);
+  f('Wardrobe 0.60 × 2.00 (bedroom 1)', 2.52, 3.12, y(0), y(2.15), 2.87, 4.87);
+  f('Desk 1.00 × 0.55, working area under the window (bedroom 1)', 1.85, 2.85, y(.72), y(.76), 5.75, 6.30); f('Desk drawers (bedroom 1)', 2.45, 2.85, y(0), y(.72), 5.75, 6.30);
+  bd('Queen bed 160 × 200 (bedroom 2)', -.165, 1.755, y(0), y(.5), .45, 2.05); f('Headboard', -.245, -.165, y(0), y(1.0), .45, 2.05);
+  if (v3) f('Wardrobe 0.60 × 1.80 in the north-east corner (bedroom 2)', 3.40, 5.20, y(0), y(2.15), -.245, .355);
+  else f('Wardrobe 0.60 × 1.45 (bedroom 2)', 2.52, 3.12, y(0), y(2.15), 1.30, 2.75);
+  f('Desk 1.05 × 0.60, working area under the window (bedroom 2)', 1.95, 3.0, y(.72), y(.76), -.245, .355); f('Desk drawers (bedroom 2)', 2.6, 3.0, y(0), y(.72), -.245, .355);
+}
+function attic(g, d, yb, hole, props, label) { // attic floor: joists, deck, 2F ceiling, guard round the opening
+  const y0 = y(yb), y1 = y0 + d.h, cut = {x0: hole.x0 - d.tw, x1: 6, z0: hole.z0, z1: hole.z1};
+  const skip = [[hole.z0 - d.tw, hole.z0], [hole.z1, hole.z1 + d.tw], ...props.map(([z]) => [z - d.b * 1.5, z + d.b * 1.5])];
+  if (d.split) { // V2: two spans, west wall → corridor wall → east wall
+    joistsEW(`${label} (west span 3.37)`, -.345, 3.24, -.245, 6.30, .4, y0, y1, d.b, g.at, null, skip.slice(2));
+    joistsEW(`${label} (east span 2.05)`, 3.12, 5.385, -.245, 6.30, .4, y0, y1, d.b, g.at, cut, skip);
+  } else joistsEW(label, -.345, 5.385, -.245, 6.30, .4, y0, y1, d.b, g.at, cut, skip);
+  const xa = d.split ? 3.12 : -.345;
+  box(`Attic opening trimmer 2 × ${d.b * 1000}×${d.h * 1000}`, hole.x0 - d.tw, hole.x0, y0, y1, hole.z0, hole.z1, M.pine, g.at);
+  for (const [za, zb] of [[hole.z0 - d.tw, hole.z0], [hole.z1, hole.z1 + d.tw]]) box(`Attic trimming joists 2 × ${d.b * 1000}×${d.h * 1000}`, xa, 5.385, y0, y1, za, zb, M.pine, g.at);
+  for (const [z, x0, x1] of props.map(([z, a, b]) => d.split ? [z, a, b] : [z, -.345, 5.385])) box(`Attic joists tripled under the roof prop (prop re-seated here)`, x0, x1, y0, y1, z - d.b * 1.5, z + d.b * 1.5, M.pine, g.at);
+  slabHole(`Attic deck ${d.deck}`, -.245, 5.285, -.245, 6.30, y1, y(2.54), hole, M.osb, g.at);
+  slabHole('2F ceiling boards under the attic (mineral wool above)', -.245, 5.285, -.245, 6.30, y0 - .015, y0, hole, M.inner, g.at);
+  guard('Attic guard round the stair opening', hole.x0, hole.z0, hole.x0, hole.z1, y(2.54), g.at);
+  guard('Attic guard round the stair opening', hole.x0, hole.z0, 5.285, hole.z0, y(2.54), g.at);
+}
+const PROPS = [[5.65, -.345, 3.24], [5.30, 3.12, 5.385]]; // brick pillar (x 2.1–2.4, z 5.5–5.8) and steel prop (x 4.2, z 5.3)
+
+// ---------- V1 best overall: joists wall to wall, no beams, no posts ----------
+const V1 = vgroup();
+{ const g = V1, hole = {x0: 4.14, x1: 5.04, z0: 2.49, z1: 5.30}, y0 = FT - .25;
+  joistsEW('2F floor joist C24 75×250 @400, wall to wall, span 5.04', -.1, 5.14, 0, 6.30, .4, y0, FT, .075, g.fp, {x0: 3.99, x1: 9, z0: hole.z0, z1: hole.z1}, [[2.265, 2.49], [5.30, 5.525]]);
+  box('Stair trimmer 2 × 75×250 C24', 3.99, 4.14, y0, FT, hole.z0, hole.z1, M.pine, g.fp);
+  for (const [a, b] of [[2.265, 2.49], [5.30, 5.525]]) box('Trimming joists 3 × 75×250 C24, wall to wall', -.1, 5.14, y0, FT, a, b, M.pine, g.fp);
+  box('Wall ledger 75×150 on resin anchors', 0, .075, y0 - .15, y0, 0, 6.30, M.pine, g.fp);
+  for (const [a, b] of [[0, 2.49], [5.30, 6.30]]) box('Wall ledger 75×150 on resin anchors', 4.965, 5.04, y0 - .15, y0, a, b, M.pine, g.fp);
+  slabHole('1F main hall ceiling: pine boards, flat at about 2.88 (no beams)', 0, 5.04, 0, 6.30, y0 - .015, y0, hole, M.pine, g.fp);
+  deck(g, hole);
+  flight('Stair 1F → 2F: 0.90 wide, 17 risers × 188, goings 250, 37°', 4.14, 5.04, 1.30, 0, 17, F / 17, .25, g.f1, false);
+  flight('Stair 2F → attic: 0.90 wide, 14 risers × 181, goings 250, 36°', 4.24, 5.14, 1.35, F, 14, 2.54 / 14, .25, g.f2, false);
+  guard('2F guard along the stairwell', 4.11, hole.z0, 4.11, hole.z1, F, g.f2);
+  partitions(g, false, 2.235); furniture(g, false);
+  attic(g, {b: .075, h: .25, tw: .15, deck: 'OSB 22: attic usable, 2.0 kN/m²'}, 2.25 - .04 + .04, {x0: 4.19, x1: 5.285, z0: 1.67, z1: 4.60}, PROPS, 'Attic floor joist C24 75×250 @400, wall to wall, span 5.53');
+}
+
+// ---------- V2 alternative: glulam beams on the old lines, one post at the stair, load-bearing corridor wall ----------
+const V2 = vgroup();
+{ const g = V2, hole = {x0: 4.14, x1: 5.04, z0: 2.29, z1: 5.30}, j0 = FT - .16;
+  box('Beam 1: glulam GL24h 200×400, wall to wall 5.04 on the old line (also carries the corridor wall)', -.1, 5.14, FT - .4, FT, 2.09, 2.29, M.glulam, g.fp);
+  box('Beam 2: glulam GL24h 160×360, west wall to the stair post', -.1, 4.14, FT - .36, FT, 4.17, 4.33, M.glulam, g.fp);
+  box('Post GL24h 140×140 at the stair (the only post; newel of the stair), 0.7 × 0.7 pad below', 4.0, 4.14, 0, FT - .36, 4.18, 4.32, M.glulam, g.f1);
+  const jn = '2F floor joist C24 60×160 @400 on hangers between the beams', sk = [[3.09, 3.27], [4.02, 4.14]];
+  joistsNS(jn, XS, 0, 2.09, j0, FT, .06, g.fp, null, sk); joistsNS(jn, XS, 2.29, 4.17, j0, FT, .06, g.fp, hole, sk); joistsNS(jn, XS, 4.33, 6.30, j0, FT, .06, g.fp, hole, sk);
+  for (const [a, b] of [[0, 2.09], [2.29, 4.17], [4.33, 6.30]]) box('Tripled joist 3 × 60×160 under the load-bearing corridor wall', 3.09, 3.27, j0, FT, a, b, M.pine, g.fp);
+  for (const [a, b] of [[2.29, 4.17], [4.33, 6.30]]) box('Trimming joist 2 × 60×160 at the stair opening', 4.02, 4.14, j0, FT, a, b, M.pine, g.fp);
+  box('Stair trimmer 2 × 60×160', 4.14, 5.04, j0, FT, 5.30, 5.42, M.pine, g.fp);
+  slabHole('1F main hall ceiling: pine boards between the beams', 0, 5.04, 0, 6.30, j0 - .015, j0, hole, M.pine, g.fp);
+  deck(g, hole);
+  flight('Stair 1F → 2F: 0.90 wide, 17 risers × 188, goings 250, 37°', 4.14, 5.04, 1.30, 0, 17, F / 17, .25, g.f1, false);
+  flight('Stair 2F → attic: 0.90 wide, 14 risers × 181, goings 250, 36°', 4.24, 5.14, 1.35, F, 14, 2.54 / 14, .25, g.f2, false);
+  guard('2F guard along the stairwell', 4.11, hole.z0 + .2, 4.11, hole.z1, F, g.f2);
+  partitions(g, 'v2', 2.285); furniture(g, false);
+  attic(g, {b: .063, h: .20, tw: .126, deck: 'OSB 22: attic usable, 2.0 kN/m²', split: true}, 2.30, {x0: 4.19, x1: 5.285, z0: 1.74, z1: 4.60}, PROPS, 'Attic joist C24 63×200 @400');
+}
+
+// ---------- V3 cheapest: same-size sawn beams, two posts, storage attic, steeper stairs ----------
+const V3 = vgroup();
+{ const g = V3, hole = {x0: 4.24, x1: 5.04, z0: 2.98, z1: 5.30}, j0 = FT - .15;
+  box('Beam 1: C24 sawn 140×300 on the old line, post at mid-span', -.1, 5.14, FT - .3, FT, 2.12, 2.26, M.pine, g.fp);
+  box('Beam 2: C24 sawn 140×300 on the old line, west wall to the stair post', -.1, 4.24, FT - .3, FT, 4.18, 4.32, M.pine, g.fp);
+  box('Post C24 140×140 in the middle of the main hall, 0.6 × 0.6 pad below', 2.45, 2.59, 0, FT - .3, 2.12, 2.26, M.pine, g.f1);
+  box('Post C24 140×140 at the stair, 0.6 × 0.6 pad below', 4.10, 4.24, 0, FT - .3, 4.18, 4.32, M.pine, g.f1);
+  const jn = '2F floor joist C24 50×150 @400 between the beams', sk = [[4.14, 4.24]];
+  joistsNS(jn, XS, 0, 2.12, j0, FT, .05, g.fp, null, sk); joistsNS(jn, XS, 2.26, 4.18, j0, FT, .05, g.fp, hole, sk); joistsNS(jn, XS, 4.32, 6.30, j0, FT, .05, g.fp, hole, sk);
+  for (const [a, b] of [[2.26, 4.18], [4.32, 6.30]]) box('Trimming joist 2 × 50×150 at the stair opening', 4.14, 4.24, j0, FT, a, b, M.pine, g.fp);
+  box('Stair trimmer 2 × 50×150', 4.24, 5.04, j0, FT, 2.88, 2.98, M.pine, g.fp); box('Stair trimmer 2 × 50×150', 4.24, 5.04, j0, FT, 5.30, 5.40, M.pine, g.fp);
+  deck(g, hole); // no ceiling under it: joists and boards stay exposed, painted
+  flight('Stair 1F → 2F: 0.80 wide, 16 risers × 200, goings 230, 41°', 4.24, 5.04, 1.85, 0, 16, F / 16, .23, g.f1, false);
+  flight('Steep stair 2F → attic: 0.70 wide, 12 risers × 212, goings 190, 48°, handrails both sides', 4.29, 4.99, 1.91, F, 12, 2.54 / 12, .19, g.f2, false);
+  guard('2F guard along the stairwell', 4.21, hole.z0, 4.21, hole.z1, F, g.f2);
+  partitions(g, true, 2.295); furniture(g, true);
+  attic(g, {b: .063, h: .20, tw: .126, deck: 'OSB 18: storage only, 1.0 kN/m²'}, 2.31, {x0: 4.24, x1: 5.285, z0: 2.17, z1: 4.00}, PROPS, 'Attic joist C24 63×200 @400, wall to wall, storage only');
+}
+
+// ---------- V4 / V5: spiral stair 1F → 2F between the north wall and log 1, straight attic stair; logs renewed as glulam, not cut, no posts ----------
+// spiral: treads are 24° sectors round a steel column; th0 = angle of the first tread (0° = east, 90° = south)
+function spiral(part, cx, cz, yb, n, Rh, th0, rO, g) {
+  const d = 24 * Math.PI / 180, t0 = th0 * Math.PI / 180;
+  const sector = (a, b, yTop) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(rO, rO, .045, 10, 1, false, Math.PI / 2 - b, b - a), M.pine);
+    me.position.set(cx, yTop - .0225, cz); return addMesh(me, `${part}: tread`, g); };
+  for (let i = 1; i < n; i++) sector(t0 + (i - 1) * d, t0 + i * d, yb + i * Rh);
+  pipe(`${part}: steel centre column`, [cx, yb, cz], [cx, yb + n * Rh + 1.0, cz], .06, M.steel, g);
+  const rr = rO - .03, pts = [];
+  for (let k = 0; k <= (n - 1) * 4; k++) { const t = t0 + k * d / 4; pts.push(new THREE.Vector3(cx + rr * Math.cos(t), yb + Rh + k / 4 * Rh + .9, cz + rr * Math.sin(t))); }
+  addMesh(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), (n - 1) * 6, .025, 6, false), M.pine), `${part}: handrail`, g);
+  for (let i = 1; i < n; i++) { const t = t0 + (i - .5) * d, x = cx + rr * Math.cos(t), z = cz + rr * Math.sin(t), yy = yb + i * Rh;
+    pipe(`${part}: baluster`, [x, yy, z], [x, yy + .9 + .5 * Rh, z], .012, M.pine, g); }
+}
+// 2F floor on two glulam beams on the old log lines (wall to wall, not cut), with a hole round the spiral
+function glFloor(g, hole, trimX) {
+  const j0 = FT - .16, jn = '2F floor joist C24 60×160 @400 on hangers between the beams';
+  box('Beam 1: glulam GL24h 160×360 on the old log line, wall to wall, NOT cut, no post', -.1, 5.14, FT - .36, FT, 2.11, 2.27, M.glulam, g.fp);
+  box('Beam 2: glulam GL24h 160×360 on the old log line, wall to wall, NOT cut, no post', -.1, 5.14, FT - .36, FT, 4.17, 4.33, M.glulam, g.fp);
+  joistsNS(jn, XS, 0, 2.11, j0, FT, .06, g.fp, hole, [[trimX - .03, trimX + .15]]); joistsNS(jn, XS, 2.27, 4.17, j0, FT, .06, g.fp); joistsNS(jn, XS, 4.33, 6.30, j0, FT, .06, g.fp);
+  box('Trimmer 2 × 60×160 at the spiral opening (north wall to beam 1)', trimX, trimX + .12, j0, FT, 0, 2.11, M.pine, g.fp);
+  slabHole('1F main hall ceiling: pine boards between the beams', 0, 5.04, 0, 6.30, j0 - .015, j0, hole, M.pine, g.fp);
+  deck(g, hole);
+}
+// attic floor: joists 75×250 wall to wall, opening against the east or west wall
+function atticSide(g, hole, west, label) {
+  const b = .075, tw = .15, y0 = y(2.25), y1 = y0 + .25;
+  const cut = west ? {x0: -9, x1: hole.x1 + tw, z0: hole.z0, z1: hole.z1} : {x0: hole.x0 - tw, x1: 9, z0: hole.z0, z1: hole.z1};
+  joistsEW(label, -.345, 5.385, -.245, 6.30, .4, y0, y1, b, g.at, cut, [[hole.z0 - tw, hole.z0], [hole.z1, hole.z1 + tw], ...PROPS.map(([z]) => [z - b * 1.5, z + b * 1.5])]);
+  const tx = west ? hole.x1 : hole.x0 - tw;
+  box('Attic opening trimmer 2 × 75×250', tx, tx + tw, y0, y1, hole.z0, hole.z1, M.pine, g.at);
+  for (const [za, zb] of [[hole.z0 - tw, hole.z0], [hole.z1, hole.z1 + tw]]) box('Attic trimming joists 2 × 75×250', -.345, 5.385, y0, y1, za, zb, M.pine, g.at);
+  for (const [z] of PROPS) box('Attic joists tripled under the roof prop (prop re-seated here)', -.345, 5.385, y0, y1, z - b * 1.5, z + b * 1.5, M.pine, g.at);
+  slabHole('Attic deck OSB 22: attic usable, 2.0 kN/m²', -.245, 5.285, -.245, 6.30, y1, y(2.54), hole, M.osb, g.at);
+  slabHole('2F ceiling boards under the attic (mineral wool above)', -.245, 5.285, -.245, 6.30, y0 - .015, y0, hole, M.inner, g.at);
+  const gx = west ? hole.x1 : hole.x0;
+  guard('Attic guard round the stair opening', gx, hole.z0, gx, hole.z1, y(2.54), g.at);
+  guard('Attic guard round the stair opening', hole.x0, hole.z0, hole.x1, hole.z0, y(2.54), g.at);
+}
+const f2box = (g, p, ...a) => box(p, ...a, M.furn, g.f2), bedbox = (g, p, ...a) => box(p, ...a, M.bed, g.f2);
+const PW = 'Partition: timber studs, mineral wool, two boards each side', TOP45 = 2.235;
+const SP1 = 'Spiral stair 1F → 2F: Ø1.80, 17 risers × 188, 24° steps, going 230 on the walking line';
+const ST2 = 'Stair 2F → attic: straight, 0.90 wide, 14 risers × 181, goings 235, 37°';
+
+// ---------- V4: spiral in the north-east corner, attic stair along the east wall ----------
+const V4 = vgroup();
+{ const g = V4, hole = {x0: 3.14, x1: 5.04, z0: 0, z1: 2.11};
+  glFloor(g, hole, 3.02);
+  spiral(SP1, 4.14, 1.05, 0, 17, F / 17, 75, .9, g.f1);
+  box('Spiral top landing at 2nd-floor level', 3.14, 4.2, F - .045, F, 1.35, 2.11, M.pine, g.f2);
+  guard('2F guard round the spiral opening', 3.14, 0, 3.14, 1.35, F, g.f2); guard('2F guard round the spiral opening', 4.2, 2.11, 5.04, 2.11, F, g.f2);
+  flight(ST2, 4.335, 5.235, 2.15, F, 14, 2.54 / 14, .235, g.f2, false);
+  const dB2 = {a: 2.05, b: 2.85, y0: y(0), y1: y(2)}, dB1 = {a: 3.25, b: 4.05, y0: y(0), y1: y(2)};
+  wall(`${PW} (bedroom 2 / hall)`, 'z', 3.0, 3.12, -.245, 2.9, y(0), y(TOP45), [dB2], M.inner, g.f2); frame('Bedroom 2 door 0.80', 'z', 3.0, 3.12, dB2, M.pine, g.f2);
+  wall(`${PW} (bedroom 1 / bedroom 2 and hall)`, 'x', 2.9, 3.02, -.245, 4.335, y(0), y(TOP45), [dB1], M.inner, g.f2); frame('Bedroom 1 door 0.80', 'x', 2.9, 3.02, dB1, M.pine, g.f2);
+  box(`${PW} (bedroom 1 / attic stair)`, 4.215, 4.335, y(0), y(TOP45), 3.02, 5.29, M.inner, g.f2);
+  box(`${PW} (behind the top of the attic stair)`, 4.335, 5.285, y(0), y(TOP45), 5.17, 5.29, M.inner, g.f2);
+  bedbox(g, 'Queen bed 160 × 200 (bedroom 2)', -.165, 1.835, y(0), y(.5), .45, 2.05); f2box(g, 'Headboard', -.245, -.165, y(0), y(1.0), .45, 2.05);
+  f2box(g, 'Wardrobe 0.60 × 1.35 (bedroom 2)', 2.4, 3.0, y(0), y(2.15), .6, 1.95);
+  f2box(g, 'Desk 1.00 × 0.60, working area under the window (bedroom 2)', 1.9, 2.9, y(.72), y(.76), -.245, .355); f2box(g, 'Desk drawers (bedroom 2)', 2.5, 2.9, y(0), y(.72), -.245, .355);
+  bedbox(g, 'King bed 180 × 200 (bedroom 1)', -.165, 1.835, y(0), y(.5), 3.9, 5.7); f2box(g, 'Headboard', -.245, -.165, y(0), y(1.0), 3.9, 5.7);
+  f2box(g, 'Wardrobe 0.60 × 1.30 (bedroom 1)', 3.615, 4.215, y(0), y(2.15), 3.95, 5.25);
+  f2box(g, 'Desk 1.00 × 0.60, working area under the window (bedroom 1)', 1.95, 2.95, y(.72), y(.76), 5.7, 6.30); f2box(g, 'Desk drawers (bedroom 1)', 2.55, 2.95, y(0), y(.72), 5.7, 6.30);
+  atticSide(g, {x0: 4.29, x1: 5.285, z0: 2.4, z1: 5.205}, false, 'Attic floor joist C24 75×250 @400, wall to wall, span 5.53');
+}
+
+// ---------- V5: spiral in the north-west corner by the entrance, attic stair along the west wall ----------
+const V5 = vgroup();
+{ const g = V5, hole = {x0: 0, x1: 1.92, z0: 0, z1: 2.11};
+  glFloor(g, hole, 1.92);
+  spiral(SP1, .9, 1.05, 0, 17, F / 17, 16, .9, g.f1);
+  box('Spiral top landing at 2nd-floor level', .9, 1.92, F - .045, F, 1.35, 2.11, M.pine, g.f2);
+  guard('2F guard round the spiral opening', 1.92, 0, 1.92, 1.35, F, g.f2); guard('2F guard round the spiral opening', 0, 2.11, .9, 2.11, F, g.f2);
+  flight(ST2, -.2, .7, 2.15, F, 14, 2.54 / 14, .235, g.f2, true);
+  const dB2 = {a: 2.0, b: 2.8, y0: y(0), y1: y(2)}, dB1 = {a: 1.0, b: 1.8, y0: y(0), y1: y(2)};
+  wall(`${PW} (hall / bedroom 2)`, 'z', 1.9, 2.02, -.245, 2.9, y(0), y(TOP45), [dB2], M.inner, g.f2); frame('Bedroom 2 door 0.80', 'z', 1.9, 2.02, dB2, M.pine, g.f2);
+  wall(`${PW} (bedroom 1 / hall and bedroom 2)`, 'x', 2.9, 3.02, .7, 5.285, y(0), y(TOP45), [dB1], M.inner, g.f2); frame('Bedroom 1 door 0.80', 'x', 2.9, 3.02, dB1, M.pine, g.f2);
+  box(`${PW} (bedroom 1 / attic stair)`, .7, .82, y(0), y(TOP45), 3.02, 5.29, M.inner, g.f2);
+  box(`${PW} (behind the top of the attic stair)`, -.245, .82, y(0), y(TOP45), 5.17, 5.29, M.inner, g.f2);
+  bedbox(g, 'Queen bed 160 × 200 (bedroom 2)', 3.6, 5.2, y(0), y(.5), -.165, 1.835); f2box(g, 'Headboard', 3.6, 5.2, y(0), y(1.0), -.245, -.165);
+  f2box(g, 'Wardrobe 0.60 × 2.25 (bedroom 2)', 3.035, 5.285, y(0), y(2.15), 2.3, 2.9);
+  f2box(g, 'Desk 1.00 × 0.60, working area under the window (bedroom 2)', 2.1, 3.1, y(.72), y(.76), -.245, .355); f2box(g, 'Desk drawers (bedroom 2)', 2.7, 3.1, y(0), y(.72), -.245, .355);
+  bedbox(g, 'King bed 180 × 200 (bedroom 1)', 3.285, 5.205, y(0), y(.5), 3.9, 5.7); f2box(g, 'Headboard', 5.205, 5.285, y(0), y(1.0), 3.9, 5.7);
+  f2box(g, 'Wardrobe 0.60 × 1.35 (bedroom 1)', 1.9, 3.25, y(0), y(2.15), 3.02, 3.62);
+  f2box(g, 'Desk 1.00 × 0.60, working area under the window (bedroom 1)', 1.95, 2.95, y(.72), y(.76), 5.7, 6.30); f2box(g, 'Desk drawers (bedroom 1)', 2.55, 2.95, y(0), y(.72), 5.7, 6.30);
+  atticSide(g, {x0: -.245, x1: .75, z0: 2.4, z1: 5.205}, true, 'Attic floor joist C24 75×250 @400, wall to wall, span 5.53');
+}
+
+const VARS = {now: null, v1: V1, v2: V2, v3: V3, v4: V4, v5: V5};
+let variant = 'now';
+function setVariant(v) {
+  variant = v;
+  const on = v !== 'now';
+  BASE_ONLY.forEach(m => m.visible = !on);
+  for (const g of [CG, V1, V2, V3, V4, V5]) Object.values(g).forEach(o => o.visible = on && (g === CG || g === VARS[v]));
+  dirty = true;
+}
+
+// ---------- labels: [text, x, y, z, layer, estimated, variants shown in] ----------
+const LABELS = [
+  ['Main hall 5.04 × 6.30', 2.5, 1.3, 3.2, 'f1', 0, ['now']], ['Room 1.2 · 2.71 × 2.98', 1.35, 1.3, 7.9, 'f1'], ['Room 1.3 · 2.71 × 3.18, open to the stair hall', 1.35, 1.3, 11.1, 'f1'],
+  ['Stair hall 2.20 × 6.28', 3.6, 1.6, 9.6, 'f1'],
+  ['Upper main hall 5.53 × 6.55', 2.5, y(1.3), 3.0, 'f2', 0, ['now']], ['Room 2.1 kitchen 2.14 × 3.15', .8, y(1.4), 8.0, 'f2'], ['Room 2.2 WC 1.28 × 1.67', .45, y(1.2), 10.6, 'f2'],
+  ['Landing 2.40 × 1.20', 4.1, y(.25), 7.05, 'f2'], ['Stairwell', 4.1, y(.6), 9.4, 'f2'], ['Chimney', .03, y(4.1), 12.13, 'f2', 1],
+  ['Ladder to the WC roof', .55, y(2.9), 11.9, 'f2', 1], ['Attic', 2.5, y(3.4), 3.0, 'attic', 1], ['Attic 2', .9, y(3.9), 8.6, 'attic', 1], ['Chimney 2', -.02, y(5.8), 6.67, 'attic', 1],
+  ['Main hall, flat ceiling ≈ 2.88, no posts', 1.6, 1.3, 3.2, 'f1', 0, ['v1']], ['Main hall, glulam beams', 1.6, 1.3, 3.2, 'f1', 0, ['v2']], ['Main hall, post in the middle', 1.6, 1.3, 3.2, 'f1', 0, ['v3']],
+  ['Stair up to the 2nd floor', 4.6, 1.5, 2.6, 'f1', 0, ['v1', 'v2', 'v3']], ['Post at the stair', 4.07, 2.2, 4.25, 'f1', 0, ['v2', 'v3']], ['Mid-hall post', 2.52, 2.2, 2.19, 'f1', 0, ['v3']],
+  ['Bedroom 1 · king bed · 11.5 m²', .9, y(1.2), 4.4, 'f2', 0, ['v1', 'v2', 'v3']], ['Bedroom 2 · queen bed · 10.1 m²', .9, y(1.2), 1.3, 'f2', 0, ['v1', 'v2']], ['Bedroom 2 · queen bed · 12.5 m²', .9, y(1.2), 1.3, 'f2', 0, ['v3']],
+  ['Corridor', 3.7, y(.6), 3.6, 'f2', 0, ['v1', 'v2', 'v3']], ['Stair to the attic', 4.7, y(1.4), 2.2, 'f2', 0, ['v1', 'v2', 'v3']], ['Load-bearing wall', 3.18, y(1.9), 2.0, 'f2', 0, ['v2']],
+  ['New door to the kitchen', .75, y(2.15), 6.37, 'f2', 0, ['v1', 'v2', 'v3', 'v4', 'v5']], ['New WC door', .4, y(2.15), 9.65, 'f2', 0, ['v1', 'v2', 'v3', 'v4', 'v5']], ['Old WC door bricked up', 1.1, y(2.4), 10.8, 'f2', 0, ['v1', 'v2', 'v3', 'v4', 'v5']],
+  ['Spiral stair, logs not cut', 4.14, 1.9, 1.05, 'f1', 0, ['v4']], ['Spiral stair by the entrance, logs not cut', .9, 1.9, 1.05, 'f1', 0, ['v5']], ['Main hall, glulam beams, no posts', 2.4, 1.3, 3.6, 'f1', 0, ['v4', 'v5']],
+  ['Bedroom 1 · king bed · 15.6 m²', 1.2, y(1.2), 4.6, 'f2', 0, ['v4']], ['Bedroom 2 · queen bed · 10.2 m²', .9, y(1.2), 1.3, 'f2', 0, ['v4']], ['Hall', 3.7, y(.6), 2.5, 'f2', 0, ['v4']], ['Stair to the attic', 4.8, y(1.4), 3.6, 'f2', 0, ['v4']],
+  ['Bedroom 1 · king bed · 15.7 m²', 2.6, y(1.2), 4.6, 'f2', 0, ['v5']], ['Bedroom 2 · queen bed · 10.3 m²', 3.6, y(1.2), 1.3, 'f2', 0, ['v5']], ['Hall', 1.3, y(.6), 2.5, 'f2', 0, ['v5']], ['Stair to the attic', .25, y(1.4), 3.6, 'f2', 0, ['v5']],
+  ['North doors (double, open)', 2.52, 2.4, -.9, 'context'], ['Main entrance', 4.35, 2.4, SO + .4, 'context'], ['N', 2.5, .3, -1.6, 'context'],
+];
+const labelsEl = $('#labels'); labelsEl.hidden = true; // labels start off; the menu turns them on
+let xray = false;
+const lbEls = LABELS.map(l => { const d = document.createElement('div'); d.className = 'lb' + (l[5] ? ' est' : ''); d.textContent = l[0]; labelsEl.appendChild(d); return d; });
+const tmp = new THREE.Vector3(), lray = new THREE.Raycaster(), ldir = new THREE.Vector3();
+// close up (inside rooms), labels behind walls are hidden; from far away all room labels show
+function drawLabels() {
+  if (labelsEl.hidden) return;
+  const w = cvs.clientWidth, h = cvs.clientHeight, vis = picks.filter(shown);
+  LABELS.forEach(([t, x, yy, z, layer], i) => {
+    const hide = (LABELS[i][6] && !LABELS[i][6].includes(variant)) || !L[layer].visible || (layer === 'f1' && L.f2.visible) || (layer === 'attic' && !L.f2.visible);
+    const p = new THREE.Vector3(x, yy, z);
+    let off = hide; if (!off) { tmp.copy(p).project(camera); off = tmp.z > 1 || Math.abs(tmp.x) > 1.05 || Math.abs(tmp.y) > 1.05; }
+    if (!off && !xray && layer !== 'context') { ldir.copy(p).sub(camera.position); const dist = ldir.length(); if (dist < 10) { lray.set(camera.position, ldir.normalize()); lray.far = Math.max(0, dist - .25); off = lray.intersectObjects(vis, false).length > 0; } }
+    lbEls[i].style.display = off ? 'none' : '';
+    if (!off) lbEls[i].style.transform = `translate(${(tmp.x + 1) / 2 * w}px,${(1 - tmp.y) / 2 * h}px) translate(-50%,-100%)`;
+  });
+}
+
+// ---------- theme ----------
+function theme() {
+  const dt = document.documentElement.dataset.theme;
+  const dark = dt ? dt === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const bg = new THREE.Color(dark ? '#1c2229' : '#dde6ec'); scene.background = bg; scene.fog = new THREE.Fog(bg, 55, 130);
+  hemi.intensity = dark ? .75 : 1.1; sun.intensity = dark ? 1.8 : 2.4; dirty = true;
+}
+let dirty = true;
+theme();
+new MutationObserver(theme).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
+
+// ---------- sizing, views, layers ----------
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? Math.min(82, 2 * Math.atan(Math.tan(21.5 * Math.PI / 180) * h / w) * 180 / Math.PI) : 40; camera.updateProjectionMatrix(); dirty = true; } // portrait phones: wider camera keeps the same side-to-side view
+const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+controls.addEventListener('change', () => { dirty = true; });
+const VIEWS = {
+  iso: {cam: [[15, 13, 21], [2.5, 3, 6]], on: ['f2', 'attic', 'roof']},
+  top: {cam: [[2.5, 34, 6.05], [2.5, 0, 6]]},
+  north: {cam: [[-2, 6.5, -19], [2.5, 3.8, 0]], on: ['f2', 'attic', 'roof']},
+  f1: {cam: [[13, 12, 19], [2.5, 1, 6]], off: ['f2', 'attic', 'roof']},
+  video: {cam: [[4.2, y(1.6), 11.7], [2.0, y(1.9), 6.4]], on: ['f2', 'attic', 'roof']},
+  attic: {cam: [[4.6, y(3.3), 3.4], [.5, y(3.0), 6.2]], on: ['f2', 'attic', 'roof']},
+  attic2: {cam: [[1.1, y(3.6), 6.75], [.5, y(3.1), 9.6]], on: ['f2', 'attic', 'roof']},
+  rooms: {cam: [[-5.2, 12.2, -4.6], [2.4, 3.2, 3.0]], on: ['f2'], off: ['attic', 'roof']},
+  hall: {cam: [[.35, 1.55, 6.05], [3.9, 2.45, 1.3]], on: ['f2']},
+  plan2: {cam: [[2.5, 26, 4.25], [2.5, 3, 4.2]], on: ['f2'], off: ['attic', 'roof']},
+};
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let tween = null;
+function fly(pos, tgt) { tween = {p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(...pos), t1: new THREE.Vector3(...tgt), s: performance.now(), d: reduce ? 1 : 700}; }
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-view]').forEach(o => o.setAttribute('aria-pressed', o === b ? 'true' : 'false'));
+  const v = VIEWS[b.dataset.view]; (v.on || []).forEach(n => setLayer(n, true)); (v.off || []).forEach(n => setLayer(n, false));
+  fly(...v.cam);
+}));
+function setLayer(n, on) { const i = document.querySelector(`[data-layer="${n}"]`); i.checked = on; if (n === 'labels') labelsEl.hidden = !on; else L[n].visible = on; dirty = true; }
+document.querySelectorAll('[data-layer]').forEach(i => i.addEventListener('change', () => setLayer(i.dataset.layer, i.checked)));
+// see-through: every material goes faint, and each part gets dark outlines so the structure still reads
+const xmats = Object.entries(M).filter(([k]) => k !== 'glass' && k !== 'figure').map(([, m]) => ({m, t: m.transparent, o: m.opacity, d: m.depthWrite, s: m.side}));
+let edges = null;
+function setXray(on) {
+  xray = on;
+  if (on && !edges) {
+    edges = [];
+    const lm = new THREE.LineBasicMaterial({color: 0x2a2f35, transparent: true, opacity: .55});
+    picks.forEach(o => { if (!o.isMesh || o.isInstancedMesh) return;
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 25), lm); e.raycast = () => {}; o.add(e); edges.push(e); });
+  }
+  if (edges) edges.forEach(e => e.visible = on);
+  xmats.forEach(x => { Object.assign(x.m, on ? {transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide} : {transparent: x.t, opacity: x.o, depthWrite: x.d, side: x.s}); x.m.needsUpdate = true; });
+  sun.castShadow = !on; dirty = true;
+}
+$('#xray').addEventListener('change', e => setXray(e.target.checked));
+// ---------- variants: radio buttons, explanations, cost tables (calc/cost_calc.py) ----------
+const COSTS = {"v1":{"rows":[["Structure","C24 timber, 2F floor joists 75×250 @400 + trimmers","m³",2.17,0,650,"est."],["Structure","C24 timber, attic floor joists 75×250 @400 + trimmers","m³",2.69,0,650,"est."],["Structure","Wall ledgers 75×150 on resin anchors (4 walls)","m",25.7,18,16.31,"est."],["Structure","Joist hangers","pcs",70,0,3.5,"est."],["Structure","Install 2F floor joists, trimmers, blocking","m²",31.75,22,0,"est."],["Structure","Install attic joists, trimmers, blocking","m²",36.19,20,0,"est."],["Structure","Re-seat the attic roof props on tripled joists","set",1,250,80,"est."],["Floors & ceilings","Attic deck OSB 22 mm (attic usable, 2.0 kN/m²)","m²",33.56,8,12,"est."],["Stairs","Stair 1F → 2F: straight pine, 0.90 wide, 17 risers","pcs",1,900,2400,"est."],["Stairs","Stair 2F → attic: straight pine, 0.90 wide, 14 risers","pcs",1,750,1900,"est."],["Demolition","Remove old 2F floor, 2 logs and 1F hall ceiling","m²",31.75,14,0,"est."],["Demolition","Remove old 2F ceiling under the attic","m²",36.19,10,0,"est."],["Demolition","Debris container (wood)","pcs",2,450,0,"ССР (20)"],["Demolition","Temporary props, protection, safety","set",1,350,150,"est."],["Kitchen & WC","New door opening bedroom 1 → kitchen, 0.14 wall, with lintel","set",1,300,0,"ССР (33)"],["Kitchen & WC","Break out masonry for the two new door openings","m²",3.2,20,4,"ССР (6)"],["Kitchen & WC","New door opening kitchen → WC, 0.12 wall, with lintel","set",1,300,0,"ССР (33)"],["Kitchen & WC","Brick up the old WC door to the terrace","m²",1.6,27,15,"ССР (21)"],["Kitchen & WC","Render both sides of the bricked-up door","m²",3.2,18,5,"ССР (23)"],["Doors","Install interior doors (2 bedrooms, kitchen, WC)","pcs",4,160,25,"ССР (162)"],["Doors","Door sets: leaf, frame, handles","pcs",4,0,190,"est."],["Partitions","Bedroom partitions: frame, wool, board","m²",18.9,45,24.27,"ССР (40)"],["Partitions","Second board on both sides (sound between bedrooms)","m²",37.8,15,6.43,"ССР (46)"],["Floors & ceilings","Subfloor: 2 layers OSB 15 mm, glued and screwed","m²",32.98,10,13.01,"ССР (67)"],["Floors & ceilings","Pine floorboards 22 mm on the 2nd floor","m²",32.98,24,30,"ССР (61) + boards est."],["Floors & ceilings","Mineral wool in the 2F floor (sound)","m²",31.75,5,6,"est."],["Floors & ceilings","Mineral wool 150 mm over the 2F ceiling (heat)","m²",33.56,5,9,"est."],["Floors & ceilings","2F ceiling boards under the attic","m²",33.56,18,14,"est."],["Floors & ceilings","1F main hall ceiling boards","m²",29.22,18,14,"est."],["Stairs","Guards around the stair openings and stair sides","m",13.9,140,10,"ССР (167)"],["Stairs","Pine balustrade supply","m",13.9,0,55,"est."],["Stairs","Wall handrails","m",7.3,25,20,"est."],["Other","Delivery of material","pcs",3,67,0,"ССР (185)"],["Other","Carrying material up to the attic","set",1,150,0,"est."]],"work":13989,"mat":14210,"cont":2820,"total":31019},"v2":{"rows":[["Structure","GL24h glulam: beam 200×400, beam 160×360, post 140×140","m³",0.74,0,1100,"est."],["Structure","Lift and set the 2 beams: wall pockets, padstones","set",1,700,120,"est."],["Structure","Post footing: dig, concrete pad 0.7×0.7×0.5","m³",0.25,245,110,"ССР (183)+(27)"],["Structure","Post: steel shoe and cap, fixing","pcs",1,120,150,"est."],["Structure","C24 timber, 2F floor joists 60×160 @400 + tripled under the wall","m³",1.0,0,650,"est."],["Structure","C24 timber, attic joists 63×200 @400","m³",1.55,0,650,"est."],["Structure","C24 timber, load-bearing corridor wall studs and plates","m³",0.25,0,650,"est."],["Structure","Joist hangers","pcs",150,0,3.5,"est."],["Structure","Install 2F floor joists between the beams","m²",31.75,20,0,"est."],["Structure","Install attic joists, trimmers","m²",36.19,18,0,"est."],["Structure","Build the load-bearing corridor wall (frame only)","m²",14.74,15,0,"est."],["Structure","Wall ledgers on resin anchors (attic, 2 walls)","m",13.1,18,16,"est."],["Structure","Re-seat the attic roof props on tripled joists","set",1,250,80,"est."],["Floors & ceilings","Attic deck OSB 22 mm (attic usable, 2.0 kN/m²)","m²",33.56,8,12,"est."],["Stairs","Stair 1F → 2F: straight pine, 0.90 wide, 17 risers","pcs",1,900,2400,"est."],["Stairs","Stair 2F → attic: straight pine, 0.90 wide, 14 risers","pcs",1,750,1900,"est."],["Demolition","Remove old 2F floor, 2 logs and 1F hall ceiling","m²",31.75,14,0,"est."],["Demolition","Remove old 2F ceiling under the attic","m²",36.19,10,0,"est."],["Demolition","Debris container (wood)","pcs",2,450,0,"ССР (20)"],["Demolition","Temporary props, protection, safety","set",1,350,150,"est."],["Kitchen & WC","New door opening bedroom 1 → kitchen, 0.14 wall, with lintel","set",1,300,0,"ССР (33)"],["Kitchen & WC","Break out masonry for the two new door openings","m²",3.2,20,4,"ССР (6)"],["Kitchen & WC","New door opening kitchen → WC, 0.12 wall, with lintel","set",1,300,0,"ССР (33)"],["Kitchen & WC","Brick up the old WC door to the terrace","m²",1.6,27,15,"ССР (21)"],["Kitchen & WC","Render both sides of the bricked-up door","m²",3.2,18,5,"ССР (23)"],["Doors","Install interior doors (2 bedrooms, kitchen, WC)","pcs",4,160,25,"ССР (162)"],["Doors","Door sets: leaf, frame, handles","pcs",4,0,190,"est."],["Partitions","Bedroom partitions: frame, wool, board","m²",18.9,45,24.27,"ССР (40)"],["Partitions","Second board on both sides (sound between bedrooms)","m²",37.8,15,6.43,"ССР (46)"],["Floors & ceilings","Subfloor: 2 layers OSB 15 mm, glued and screwed","m²",32.98,10,13.01,"ССР (67)"],["Floors & ceilings","Pine floorboards 22 mm on the 2nd floor","m²",32.98,24,30,"ССР (61) + boards est."],["Floors & ceilings","Mineral wool in the 2F floor (sound)","m²",31.75,5,6,"est."],["Floors & ceilings","Mineral wool 150 mm over the 2F ceiling (heat)","m²",33.56,5,9,"est."],["Floors & ceilings","2F ceiling boards under the attic","m²",33.56,18,14,"est."],["Floors & ceilings","1F main hall ceiling boards","m²",29.22,18,14,"est."],["Stairs","Guards around the stair openings and stair sides","m",13.9,140,10,"ССР (167)"],["Stairs","Pine balustrade supply","m",13.9,0,55,"est."],["Stairs","Wall handrails","m",7.3,25,20,"est."],["Other","Delivery of material","pcs",3,67,0,"ССР (185)"],["Other","Carrying material up to the attic","set",1,150,0,"est."]],"work":14729,"mat":14050,"cont":2878,"total":31656},"v3":{"rows":[["Structure","C24 sawn beams 140×300 (2) and posts 140×140 (2)","m³",0.52,0,650,"est."],["Structure","Set the 2 beams in the old wall pockets","set",1,500,80,"est."],["Structure","Post footings: dig, concrete pads 0.6×0.6×0.4","m³",0.29,245,110,"ССР (183)+(27)"],["Structure","Posts: steel shoes and caps, fixing","pcs",2,100,90,"est."],["Structure","C24 timber, 2F floor joists 50×150 @400","m³",0.68,0,650,"est."],["Structure","C24 timber, attic joists 63×200 @400 (storage only)","m³",1.79,0,650,"est."],["Structure","Joist hangers","pcs",114,0,3,"est."],["Structure","Install 2F floor joists between the beams","m²",31.75,18,0,"est."],["Structure","Install attic joists on wall ledgers","m²",36.19,16,0,"est."],["Structure","Wall ledgers on resin anchors (attic, 2 walls)","m",13.1,18,16,"est."],["Structure","Re-seat the attic roof props on tripled joists","set",1,250,80,"est."],["Floors & ceilings","Attic deck OSB 18 mm (storage, 1.0 kN/m²)","m²",34.88,8,9,"est."],["Stairs","Stair 1F → 2F: straight pine, 0.80 wide, 16 risers","pcs",1,700,1500,"est."],["Stairs","Stair 2F → attic: steep pine stair, 0.70 wide, 12 risers","pcs",1,400,700,"est."],["Demolition","Remove old 2F floor, 2 logs and 1F hall ceiling","m²",31.75,14,0,"est."],["Demolition","Remove old 2F ceiling under the attic","m²",36.19,10,0,"est."],["Demolition","Debris container (wood)","pcs",2,450,0,"ССР (20)"],["Demolition","Temporary props, protection, safety","set",1,350,150,"est."],["Kitchen & WC","New door opening bedroom 1 → kitchen, 0.14 wall, with lintel","set",1,300,0,"ССР (33)"],["Kitchen & WC","Break out masonry for the two new door openings","m²",3.2,20,4,"ССР (6)"],["Kitchen & WC","New door opening kitchen → WC, 0.12 wall, with lintel","set",1,300,0,"ССР (33)"],["Kitchen & WC","Brick up the old WC door to the terrace","m²",1.6,27,15,"ССР (21)"],["Kitchen & WC","Render both sides of the bricked-up door","m²",3.2,18,5,"ССР (23)"],["Doors","Install interior doors (2 bedrooms, kitchen, WC)","pcs",4,160,25,"ССР (162)"],["Doors","Door sets: leaf, frame, handles","pcs",4,0,190,"est."],["Partitions","Bedroom partitions: frame, wool, board","m²",18.9,45,24.27,"ССР (40)"],["Floors & ceilings","Subfloor: 2 layers OSB 15 mm, glued and screwed","m²",32.98,10,13.01,"ССР (67)"],["Floors & ceilings","Pine floorboards 22 mm on the 2nd floor","m²",32.98,24,30,"ССР (61) + boards est."],["Floors & ceilings","Mineral wool in the 2F floor (sound)","m²",31.75,5,6,"est."],["Floors & ceilings","Mineral wool 150 mm over the 2F ceiling (heat)","m²",34.88,5,9,"est."],["Floors & ceilings","2F ceiling boards under the attic","m²",34.88,18,14,"est."],["Floors & ceilings","1F main hall: joists and boards left exposed, painted","m²",29.22,14,2.5,"ССР (74)"],["Stairs","Guards around the stair openings and stair sides","m",10.5,140,10,"ССР (167)"],["Stairs","Pine balustrade supply","m",10.5,0,55,"est."],["Stairs","Wall handrails","m",6.0,25,20,"est."],["Other","Delivery of material","pcs",3,67,0,"ССР (185)"],["Other","Carrying material up to the attic","set",1,150,0,"est."]],"work":12561,"mat":10188,"cont":2275,"total":25023},"v4":{"rows":[["Structure","GL24h glulam beams 160×360 (2), wall to wall on the old log lines","m³",0.63,0,1100,"est."],["Structure","Lift and set the 2 beams: wall pockets, padstones","set",1,700,120,"est."],["Structure","C24 timber, 2F floor joists 60×160 @400 + trimmer at the spiral","m³",0.76,0,650,"est."],["Structure","C24 timber, attic floor joists 75×250 @400 + trimmers","m³",2.69,0,650,"est."],["Structure","Joist hangers","pcs",80,0,3.5,"est."],["Structure","Install 2F floor joists between the beams","m²",31.75,20,0,"est."],["Structure","Install attic joists, trimmers, blocking","m²",36.19,20,0,"est."],["Structure","Wall ledgers on resin anchors (attic, 2 walls)","m",13.1,18,16,"est."],["Structure","Re-seat the attic roof props on tripled joists","set",1,250,80,"est."],["Floors & ceilings","Attic deck OSB 22 mm (attic usable, 2.0 kN/m²)","m²",33.49,8,12,"est."],["Stairs","Spiral stair 1F → 2F: Ø1.80, 17 risers, pine treads, steel column, balustrade","pcs",1,800,4200,"est."],["Stairs","Spiral column base plate and anchors on the ground slab","set",1,80,40,"est."],["Stairs","Stair 2F → attic: straight pine, 0.90 wide, 14 risers","pcs",1,750,1900,"est."],["Demolition","Remove old 2F floor, 2 logs and 1F hall ceiling","m²",31.75,14,0,"est."],["Demolition","Remove old 2F ceiling under the attic","m²",36.19,10,0,"est."],["Demolition","Debris container (wood)","pcs",2,450,0,"ССР (20)"],["Demolition","Temporary props, protection, safety","set",1,350,150,"est."],["Kitchen & WC","New door opening bedroom 1 → kitchen, 0.14 wall, with lintel","set",1,300,0,"ССР (33)"],["Kitchen & WC","Break out masonry for the two new door openings","m²",3.2,20,4,"ССР (6)"],["Kitchen & WC","New door opening kitchen → WC, 0.12 wall, with lintel","set",1,300,0,"ССР (33)"],["Kitchen & WC","Brick up the old WC door to the terrace","m²",1.6,27,15,"ССР (21)"],["Kitchen & WC","Render both sides of the bricked-up door","m²",3.2,18,5,"ССР (23)"],["Doors","Install interior doors (2 bedrooms, kitchen, WC)","pcs",4,160,25,"ССР (162)"],["Doors","Door sets: leaf, frame, handles","pcs",4,0,190,"est."],["Partitions","Bedroom partitions: frame, wool, board","m²",20.9,45,24.27,"ССР (40)"],["Partitions","Second board on both sides (sound between bedrooms)","m²",41.8,15,6.43,"ССР (46)"],["Floors & ceilings","Subfloor: 2 layers OSB 15 mm, glued and screwed","m²",32.14,10,13.01,"ССР (67)"],["Floors & ceilings","Pine floorboards 22 mm on the 2nd floor","m²",32.14,24,30,"ССР (61) + boards est."],["Floors & ceilings","Mineral wool in the 2F floor (sound)","m²",31.75,5,6,"est."],["Floors & ceilings","Mineral wool 150 mm over the 2F ceiling (heat)","m²",33.49,5,9,"est."],["Floors & ceilings","2F ceiling boards under the attic","m²",33.49,18,14,"est."],["Floors & ceilings","1F main hall ceiling boards","m²",29.22,18,14,"est."],["Stairs","Guards around the stair openings and stair sides","m",9.8,140,10,"ССР (167)"],["Stairs","Pine balustrade supply","m",9.8,0,55,"est."],["Stairs","Wall handrails","m",3.3,25,20,"est."],["Other","Delivery of material","pcs",3,67,0,"ССР (185)"],["Other","Carrying material up to the attic","set",1,150,0,"est."]],"work":13825,"mat":15454,"cont":2928,"total":32207},"v5":{"rows":[["Structure","GL24h glulam beams 160×360 (2), wall to wall on the old log lines","m³",0.63,0,1100,"est."],["Structure","Lift and set the 2 beams: wall pockets, padstones","set",1,700,120,"est."],["Structure","C24 timber, 2F floor joists 60×160 @400 + trimmer at the spiral","m³",0.76,0,650,"est."],["Structure","C24 timber, attic floor joists 75×250 @400 + trimmers","m³",2.69,0,650,"est."],["Structure","Joist hangers","pcs",80,0,3.5,"est."],["Structure","Install 2F floor joists between the beams","m²",31.75,20,0,"est."],["Structure","Install attic joists, trimmers, blocking","m²",36.19,20,0,"est."],["Structure","Wall ledgers on resin anchors (attic, 2 walls)","m",13.1,18,16,"est."],["Structure","Re-seat the attic roof props on tripled joists","set",1,250,80,"est."],["Floors & ceilings","Attic deck OSB 22 mm (attic usable, 2.0 kN/m²)","m²",33.49,8,12,"est."],["Stairs","Spiral stair 1F → 2F: Ø1.80, 17 risers, pine treads, steel column, balustrade","pcs",1,800,4200,"est."],["Stairs","Spiral column base plate and anchors on the ground slab","set",1,80,40,"est."],["Stairs","Stair 2F → attic: straight pine, 0.90 wide, 14 risers","pcs",1,750,1900,"est."],["Demolition","Remove old 2F floor, 2 logs and 1F hall ceiling","m²",31.75,14,0,"est."],["Demolition","Remove old 2F ceiling under the attic","m²",36.19,10,0,"est."],["Demolition","Debris container (wood)","pcs",2,450,0,"ССР (20)"],["Demolition","Temporary props, protection, safety","set",1,350,150,"est."],["Kitchen & WC","New door opening bedroom 1 → kitchen, 0.14 wall, with lintel","set",1,300,0,"ССР (33)"],["Kitchen & WC","Break out masonry for the two new door openings","m²",3.2,20,4,"ССР (6)"],["Kitchen & WC","New door opening kitchen → WC, 0.12 wall, with lintel","set",1,300,0,"ССР (33)"],["Kitchen & WC","Brick up the old WC door to the terrace","m²",1.6,27,15,"ССР (21)"],["Kitchen & WC","Render both sides of the bricked-up door","m²",3.2,18,5,"ССР (23)"],["Doors","Install interior doors (2 bedrooms, kitchen, WC)","pcs",4,160,25,"ССР (162)"],["Doors","Door sets: leaf, frame, handles","pcs",4,0,190,"est."],["Partitions","Bedroom partitions: frame, wool, board","m²",19.1,45,24.27,"ССР (40)"],["Partitions","Second board on both sides (sound between bedrooms)","m²",38.2,15,6.43,"ССР (46)"],["Floors & ceilings","Subfloor: 2 layers OSB 15 mm, glued and screwed","m²",32.14,10,13.01,"ССР (67)"],["Floors & ceilings","Pine floorboards 22 mm on the 2nd floor","m²",32.14,24,30,"ССР (61) + boards est."],["Floors & ceilings","Mineral wool in the 2F floor (sound)","m²",31.75,5,6,"est."],["Floors & ceilings","Mineral wool 150 mm over the 2F ceiling (heat)","m²",33.49,5,9,"est."],["Floors & ceilings","2F ceiling boards under the attic","m²",33.49,18,14,"est."],["Floors & ceilings","1F main hall ceiling boards","m²",29.22,18,14,"est."],["Stairs","Guards around the stair openings and stair sides","m",9.8,140,10,"ССР (167)"],["Stairs","Pine balustrade supply","m",9.8,0,55,"est."],["Stairs","Wall handrails","m",3.3,25,20,"est."],["Other","Delivery of material","pcs",3,67,0,"ССР (185)"],["Other","Carrying material up to the attic","set",1,150,0,"est."]],"work":13690,"mat":15388,"cont":2908,"total":31985}};
+const eur = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u202f') + ' €';
+document.querySelectorAll('[data-total]').forEach(e => e.textContent = eur(COSTS[e.dataset.total].total));
+document.querySelectorAll('[data-cost]').forEach(el => {
+  const c = COSTS[el.dataset.cost], esc = t => String(t).replace(/[&<>]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[ch]);
+  let h = '<p>Work and material per line, € without VAT. Source: ССР 2026 = your price list; est. = my estimate.</p><div class="tw"><table class="ct"><thead><tr><th>Item</th><th>Work</th><th>Material</th></tr></thead><tbody>', sec = '';
+  for (const [s, n, u, q, w, m, src] of c.rows) {
+    if (s !== sec) { sec = s; const r = c.rows.filter(x => x[0] === s); h += `<tr class="sec"><td>${esc(s)}</td><td>${eur(r.reduce((a, x) => a + x[3] * x[4], 0))}</td><td>${eur(r.reduce((a, x) => a + x[3] * x[5], 0))}</td></tr>`; }
+    h += `<tr><td>${esc(n)}<small>${q} ${esc(u)} at ${w} + ${m} € per ${esc(u)} · ${esc(src)}</small></td><td>${eur(q * w)}</td><td>${eur(q * m)}</td></tr>`;
+  }
+  h += `<tr class="tot"><td>Subtotal</td><td>${eur(c.work)}</td><td>${eur(c.mat)}</td></tr><tr class="tot"><td>Contingency 10 %</td><td colspan="2">${eur(c.cont)}</td></tr><tr class="tot"><td>Total</td><td colspan="2">${eur(c.total)}</td></tr></tbody></table></div>`;
+  el.innerHTML = h;
+});
+setVariant('now'); document.querySelector('input[name="variant"][value="now"]').checked = true;
+document.querySelectorAll('input[name="variant"]').forEach(r => r.addEventListener('change', () => {
+  if (!r.checked) return;
+  setVariant(r.value);
+  document.querySelectorAll('#vinfo section').forEach(s => s.hidden = s.dataset.var !== r.value);
+  if (r.value === 'now') return; // fly to the bedrooms but keep the menu open so the explanation stays readable
+  const v = VIEWS.rooms; document.querySelectorAll('[data-view]').forEach(o => o.setAttribute('aria-pressed', o.dataset.view === 'rooms' ? 'true' : 'false'));
+  v.on.forEach(n => setLayer(n, true)); v.off.forEach(n => setLayer(n, false)); fly(...v.cam);
+}));
+
+// ---------- picking ----------
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const shown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+function hitAt(cx, cy) {
+  const r = cvs.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  return ray.intersectObjects(picks.filter(shown), false)[0] || null;
+}
+const f2 = v => v.toFixed(2);
+function describe(hit) {
+  const p = hit.point, part = hit.object.userData.part || 'Model';
+  return {part, p: p.clone(), anchor: `${part} @ ${f2(p.x)} ${f2(p.y)} ${f2(p.z)}`,
+    detail: `Point x ${f2(p.x)} m (east), y ${f2(p.y)} m (up from 1st-floor level; 2nd floor is +3.20), z ${f2(p.z)} m (south). Origin: north-west inner corner of the 1st-floor main hall.`};
+}
+const cursor = new THREE.Mesh(new THREE.SphereGeometry(.06, 16, 12), new THREE.MeshBasicMaterial({color: 0xb8532c, depthTest: false}));
+cursor.renderOrder = 10; cursor.visible = false; scene.add(cursor);
+const readout = $('#readout'), readDefault = readout.innerHTML;
+let hoverXY = null;
+cvs.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) hoverXY = [e.clientX, e.clientY]; });
+cvs.addEventListener('pointerleave', () => { hoverXY = null; cursor.visible = false; readout.innerHTML = readDefault; dirty = true; });
+function hover() {
+  if (!hoverXY) return;
+  if (markerAt(...hoverXY)) { hoverXY = null; cursor.visible = false; stage.style.cursor = 'pointer'; readout.innerHTML = '<b>Comment pin</b> · click to open it; the tick on its card marks it resolved (pin turns grey).'; dirty = true; return; }
+  stage.style.cursor = ''; const h = hitAt(...hoverXY); hoverXY = null;
+  if (!h) { cursor.visible = false; readout.innerHTML = readDefault; dirty = true; return; }
+  const d = describe(h); cursor.position.copy(d.p); cursor.visible = pickMode || shellMode; dirty = true;
+  readout.textContent = ''; const b = document.createElement('b'); b.textContent = d.part; readout.append(b, ` · x ${f2(d.p.x)}  y ${f2(d.p.y)}  z ${f2(d.p.z)} m`);
+}
+
+// ---------- comments ----------
+let CA = null, shellMode = false, pickMode = false, threads = [], composerPt = null;
+const markers = new THREE.Group(); scene.add(markers);
+const mkGeo = new THREE.SphereGeometry(.08, 16, 12), mkOpen = new THREE.MeshBasicMaterial({color: 0xb8532c}), mkDone = new THREE.MeshBasicMaterial({color: 0x7d8792});
+function parseAnchor(a) { const m = /@\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s*$/.exec(a || ''); return m ? new THREE.Vector3(+m[1], +m[2], +m[3]) : null; }
+function toDoc(v) {
+  const p = v.clone().project(camera); if (p.z > 1 || p.z < -1) return null;
+  const r = cvs.getBoundingClientRect(), x = r.left + (p.x + 1) / 2 * r.width, yy = r.top + (1 - p.y) / 2 * r.height;
+  if (x < r.left || x > r.right || yy < r.top || yy > r.bottom) return null;
+  return {x: x + scrollX, y: yy + scrollY};
+}
+function place() {
+  if (!CA) return; const m = {};
+  for (const t of threads) { const v = parseAnchor(t.anchor); m[t.id] = v ? toDoc(v) : null; }
+  if (composerPt) m.composer = toDoc(composerPt);
+  try { CA.placed(m); } catch (e) {}
+}
+// a click on a pin opens its card in claude.ai, where the tick resolves it (the page itself can't resolve threads)
+function markerAt(cx, cy) {
+  if (!CA || !markers.children.length) return null;
+  const r = cvs.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera); const h = ray.intersectObjects(markers.children, false)[0];
+  return h ? h.object.userData.tid : null;
+}
+function rebuildMarkers() {
+  markers.clear();
+  for (const t of threads) { const v = parseAnchor(t.anchor); if (!v) continue; const s = new THREE.Mesh(mkGeo, t.resolved ? mkDone : mkOpen); s.position.copy(v); s.userData.tid = t.id; markers.add(s); }
+  dirty = true;
+}
+const hint = $('#hint'), bC = $('#bComment');
+const drawer = $('#drawer'), scrim = $('#scrim'), bMenu = $('#bMenu'), narrow = matchMedia('(max-width: 900px)');
+function setMenu(open) {
+  drawer.classList.toggle('open', open); drawer.inert = !open; scrim.hidden = !open;
+  bMenu.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) $('#bClose').focus(); else if (drawer.contains(document.activeElement)) bMenu.focus();
+}
+bMenu.addEventListener('click', () => setMenu(!drawer.classList.contains('open')));
+$('#bClose').addEventListener('click', () => setMenu(false));
+scrim.addEventListener('click', () => setMenu(false));
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { if (narrow.matches) setMenu(false); }));
+function setPick(on) { pickMode = on; bC.setAttribute('aria-pressed', on ? 'true' : 'false'); syncHint(); }
+function syncHint() { const on = pickMode || shellMode; hint.hidden = !on; stage.classList.toggle('pick', on); if (!on) cursor.visible = false; dirty = true; }
+bC.addEventListener('click', () => { setPick(!pickMode); if (pickMode) setMenu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (drawer.classList.contains('open')) { setMenu(false); return; } setPick(false); $('#note').hidden = true; } });
+
+let down = null;
+cvs.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+cvs.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) { down = null; return; }
+  down = null;
+  const tid = markerAt(e.clientX, e.clientY);
+  if (tid) { CA.open(tid, {x: e.clientX + scrollX, y: e.clientY + scrollY}).catch(() => {}); return; }
+  if (!(pickMode || shellMode)) return;
+  const h = hitAt(e.clientX, e.clientY); if (!h) return;
+  commentAt(describe(h), {x: e.clientX + scrollX, y: e.clientY + scrollY});
+});
+async function commentAt(d, at) {
+  setPick(false);
+  if (CA) {
+    composerPt = d.p;
+    try { const r = await CA.compose(d.anchor, at, {label: d.part.slice(0, 120), detail: d.detail}); if (!r || !r.opened) composerPt = null; }
+    catch (e) { composerPt = null; localNote(d); }
+    place(); return;
+  }
+  localNote(d);
+}
+let noteAnchor = '';
+function localNote(d) { noteAnchor = d.anchor; $('#noteWhere').textContent = d.anchor; $('#note').hidden = false; $('#noteText').focus(); }
+$('#noteClose').addEventListener('click', () => { $('#note').hidden = true; });
+$('#noteCopy').addEventListener('click', async () => {
+  const txt = `Comment on ${noteAnchor}:\n${$('#noteText').value.trim()}`, b = $('#noteCopy');
+  try { await navigator.clipboard.writeText(txt); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Copy blocked: select the text'; $('#noteText').value = txt; $('#noteText').select(); }
+  setTimeout(() => { b.textContent = 'Copy note'; }, 2200);
+});
+
+const cstate = $('#cstate');
+cstate.textContent = 'Comments: not available in this view. Use "Comment on a point" to write a note and copy it.';
+(async () => {
+  try {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    const C = await window.claude.use('comments');
+    if (!C || typeof C.customAnchors !== 'function') return;
+    CA = await C.customAnchors({
+      mode: on => { shellMode = on; if (!on) { threads = []; rebuildMarkers(); } syncHint(); place(); },
+      threads: list => { threads = list || []; rebuildMarkers(); place(); },
+      reveal: id => { const t = threads.find(x => x.id === id), v = t && parseAnchor(t.anchor); if (!v) return;
+        const dir = camera.position.clone().sub(controls.target).normalize().multiplyScalar(6); fly(v.clone().add(dir).toArray(), v.toArray()); },
+      composing: open => { if (!open) { composerPt = null; place(); } },
+      move: (id, at) => { const h = hitAt(at.x - scrollX, at.y - scrollY); if (!h) return null; const d = describe(h);
+        return {anchor: d.anchor, at, label: d.part.slice(0, 120), detail: d.detail}; },
+    });
+    cstate.textContent = 'Comments: on. Click "Comment on a point", then a surface. Pins stay on the model for everyone with access. Click a pin to open its card; the tick on the card marks it resolved, and the pin turns grey.';
+    place();
+  } catch (e) { CA = null; }
+})();
+
+// ---------- loop ----------
+function frameLoop(now) {
+  if (tween) {
+    const t = Math.min(1, (now - tween.s) / tween.d), e = t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.t0, tween.t1, e); dirty = true;
+    if (t >= 1) tween = null;
+  }
+  controls.update(); hover();
+  if (dirty) { renderer.render(scene, camera); drawLabels(); place(); dirty = false; }
+  requestAnimationFrame(frameLoop);
+}
+requestAnimationFrame(frameLoop);
+</script>
+</body>
+</html>
